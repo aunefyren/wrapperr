@@ -282,9 +282,9 @@ function renderMfaSection(enabled) {
 
     var html = '';
 
-    // Warn when HTTP Basic auth is active, since MFA is not enforced in that mode.
+    // HTTP Basic is single-factor, so the server turns it off while MFA is enrolled.
     if(typeof basic_auth !== 'undefined' && basic_auth) {
-        html += '<div class="form-group newline"><div class="warning">!<br>MFA is not enforced while HTTP Basic authentication is active.</div></div>';
+        html += '<div class="form-group newline"><div class="warning">!<br>HTTP Basic authentication is turned off while MFA is enabled. Log in with the form and your MFA code instead.</div></div>';
     }
 
     if(enabled) {

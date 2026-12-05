@@ -53,7 +53,7 @@ Layering: `main.go` (flags, router, route groups) → `routes/` (thin Gin handle
 
 ### Identity and auth
 - JWTs (`modules/authorize.go`) are signed with `private_key` from config. The payload marks admin vs user and, for Plex users, carries the Plex auth token. The front end stores them in the cookies `wrapperr-admin` / `wrapperr-user` as `Bearer <jwt>`.
-- Route groups in `main.go`: `open`, `both` (statistics, share-link creation: behaviour depends on `plex_auth`), `auth` (Plex user JWT), `admin` (admin JWT, or HTTP Basic when `basic_auth`, which skips MFA).
+- Route groups in `main.go`: `open`, `both` (statistics, share-link creation: behaviour depends on `plex_auth`), `auth` (Plex user JWT), `admin` (admin JWT, or HTTP Basic only when `basic_auth` is on and MFA is not enrolled). Failed admin authentication is rate-limited per client IP by `middlewares.AdminAuthRateLimit`, registered only on the routes that check credentials.
 - **Users are keyed by the Tautulli `user_id`, which equals the Plex account ID.** With `plex_auth`, the user comes from `PlexAuthValidateToken` (plex.tv `/api/v2/user`). Without it, the searched username/email is matched against Tautulli `get_users`. Users are synced into `users.json` (`TautulliSyncUsersToWrapperr`) on each statistics request.
 - Share links are named by the user ID with Plex Auth, or a UUID without it. They hold server-recomputed statistics only, and lookups are restricted by allowlist regexes in `routes/open.go` plus base-directory checks in `files/link.go`.
 

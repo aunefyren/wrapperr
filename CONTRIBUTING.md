@@ -147,6 +147,8 @@ disk, so these rules come from real advisories:
 - Validate path segments from requests against an allowlist regex *and* check
   that the resolved path stays inside its base directory (see `routes/open.go`
   poster/share-link handlers, and `files.GetPosterPath`).
+- HTTP Basic is single-factor: never accept it while MFA is enrolled. Register
+  `middlewares.AdminAuthRateLimit` on any new route that checks credentials.
 - Don't follow redirects from upstream services, and don't echo their responses to clients.
 - Escape all untrusted output in the front end.
 - The harness has hostile scenarios for checking these: `docker-test/scenario.sh`

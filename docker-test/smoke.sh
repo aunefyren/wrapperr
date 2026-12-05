@@ -28,6 +28,11 @@ ADMIN="Bearer $TOKEN"
 
 check "wrapperr reports configured" '.wrapperr_configured == true' "$(post get/wrapperr-version)"
 check "admin config needs auth" '.error != null' "$(post get/config)"
+# The harness runs with basic_auth off: no token without credentials, and a
+# correct Basic header is still refused (it would skip MFA).
+check "admin login without credentials gives no token" '.data == null and .error != null' "$(post login/admin '{}')"
+check "basic auth refused when disabled" '.error != null' \
+	"$(post get/config '{}' "Basic $(printf 'admin:Password123' | base64)")"
 check "admin can read config" '.data.tautulli_config[0].tautulli_ip == "mock-tautulli"' "$(post get/config '{}' "$ADMIN")"
 check "tautulli connection test" '.data == true' \
 	"$(post get/tautulli-connection '{"tautulli_ip":"mock-tautulli","tautulli_port":8080,"tautulli_apikey":"demo"}' "$ADMIN")"

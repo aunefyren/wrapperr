@@ -145,6 +145,10 @@ func initRouter(config models.WrapperrConfig) *gin.Engine {
 	// API endpoint
 	api := router.Group(root + "/api")
 	{
+		// Only on routes that check credentials: browsers send saved Basic
+		// credentials to every /api route, including parallel poster loads.
+		limit := middlewares.AdminAuthRateLimit()
+
 		// Requires no auth token
 		open := api.Group("")
 		{
@@ -158,22 +162,22 @@ func initRouter(config models.WrapperrConfig) *gin.Engine {
 			open.POST("/get/share-link", routes.ApiGetShareLink)
 			open.POST("/login/plex-auth", routes.ApiLoginPlexAuth)
 			open.GET("/get/poster/:serverHash/:filename", routes.ApiGetPoster)
-			open.POST("/download/poster", routes.ApiDownloadPoster)
+			open.POST("/download/poster", limit, routes.ApiDownloadPoster)
 
 			// admin pages
-			open.POST("/login/admin", routes.ApiLogInAdmin)
+			open.POST("/login/admin", limit, routes.ApiLogInAdmin)
 			open.POST("/create/admin", routes.ApiCreateAdmin)
 		}
 
 		// Can be user auth based on config
-		both := api.Group("")
+		both := api.Group("", limit)
 		{
 			both.POST("/create/share-link", routes.ApiCreateShareLink)
 			both.POST("/get/statistics", routes.ApiWrapperGetStatistics)
 		}
 
 		// Must include an auth token (With Plex auth)
-		auth := api.Group("").Use(middlewares.AuthMiddleware(false))
+		auth := api.Group("", limit).Use(middlewares.AuthMiddleware(false))
 		{
 			auth.POST("/get/login-url", routes.ApiGetLoginURL)
 			auth.POST("/validate/plex-auth", routes.ApiValidatePlexAuth)
@@ -182,7 +186,7 @@ func initRouter(config models.WrapperrConfig) *gin.Engine {
 		}
 
 		// Must include an auth token (With admin)
-		admin := api.Group("").Use(middlewares.AuthMiddleware(true))
+		admin := api.Group("", limit).Use(middlewares.AuthMiddleware(true))
 		{
 			admin.POST("/validate/admin", routes.ApiValidateAdmin)
 			admin.POST("/get/tautulli-connection", routes.ApiGetTautulliConncection)

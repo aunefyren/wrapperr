@@ -115,6 +115,11 @@ func AuthGetPayloadFromAuthorization(authorizationHeader string, config models.W
 
 		payload = *payloadTwo
 	} else if strings.HasPrefix(strings.ToLower(authorizationHeader), "basic") {
+		// HTTP Basic is single-factor: accept it only when enabled and no MFA is enrolled.
+		if !config.BasicAuth || adminConfig.AdminMFASecret != "" {
+			return payload, http.StatusUnauthorized, errors.New("HTTP Basic auth is not enabled.")
+		}
+
 		token, found := strings.CutPrefix(authorizationHeader, "Basic ")
 		if !found {
 			return payload, http.StatusBadRequest, errors.New("'Basic' part of header not found.")
@@ -122,16 +127,16 @@ func AuthGetPayloadFromAuthorization(authorizationHeader string, config models.W
 
 		rawDecodedtoken, err := base64.StdEncoding.DecodeString(token)
 		if err != nil {
-			return payload, http.StatusInternalServerError, errors.New("Failed to decode Base64.")
+			return payload, http.StatusBadRequest, errors.New("Failed to decode Base64.")
 		}
 
-		authParts := strings.Split(string(rawDecodedtoken), ":")
-		if len(authParts) < 2 {
-			log.Println("Failed to parse basic auth header. Error: " + err.Error())
+		username, password, found := strings.Cut(string(rawDecodedtoken), ":")
+		if !found {
+			log.Println("Failed to parse basic auth header. No ':' separator.")
 			return payload, http.StatusBadRequest, errors.New("Failed to parse basic auth header.")
 		}
 
-		err = modules.ValidateBasicAuth(authParts[0], authParts[1])
+		err = modules.ValidateBasicAuth(username, password)
 		if err != nil {
 			log.Println("Failed to validate basic auth header. Error: " + err.Error())
 			return payload, http.StatusUnauthorized, errors.New("Failed to validate basic auth header.")
@@ -144,6 +149,8 @@ func AuthGetPayloadFromAuthorization(authorizationHeader string, config models.W
 		}
 
 		payload = payloadTwo
+	} else {
+		return payload, http.StatusUnauthorized, errors.New("No supported Authorization header.")
 	}
 	return
 }

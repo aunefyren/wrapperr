@@ -207,7 +207,7 @@ func ValidateBasicAuth(context *gin.Context, adminConfig models.AdminConfig) (er
 		context.Writer.Header().Add("WWW-Authenticate", `Basic realm="Give username and password"`)
 		context.JSON(http.StatusUnauthorized, gin.H{"error": "No basic auth present."})
 		context.Abort()
-		return
+		return errors.New("No basic auth present.")
 	}
 
 	// Hash new password

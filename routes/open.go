@@ -71,6 +71,11 @@ func ApiGetWrapperrVersion(context *gin.Context) {
 		PlexPublicURL:                modules.GetPlexPublicURL(),
 	}
 
+	// Basic auth is not used while MFA is enrolled, so show the login form instead.
+	if _, mfaActive, err := files.GetAdminState(); err != nil || mfaActive {
+		versionReply.BasicAuth = false
+	}
+
 	ipString := utilities.GetOriginIPString(context)
 	log.Println("Retrieved Wrapperr version." + ipString)
 
@@ -236,7 +241,8 @@ func ApiLogInAdmin(context *gin.Context) {
 		var password string
 		var mfaCode string
 
-		if !config.BasicAuth {
+		// HTTP Basic is single-factor, so it is not used while MFA is enrolled.
+		if !config.BasicAuth || mfaActive {
 			// Read payload from Post input
 			var admin_payload models.AdminLoginRequest
 			if err := context.ShouldBindJSON(&admin_payload); err != nil {
@@ -276,7 +282,11 @@ func ApiLogInAdmin(context *gin.Context) {
 			err = utilities.ValidateBasicAuth(context, adminConfig)
 			if err != nil {
 				log.Println("Validate Basic auth. Error: " + err.Error())
-				context.JSON(http.StatusBadRequest, gin.H{"error": "Failed to validate HTTP Basic. You might need to restart your browser."})
+				if context.IsAborted() {
+					// The Basic challenge has already been written.
+					return
+				}
+				context.JSON(http.StatusUnauthorized, gin.H{"error": "Failed to validate HTTP Basic. You might need to restart your browser."})
 				context.Abort()
 				return
 			}
