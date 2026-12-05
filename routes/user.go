@@ -114,7 +114,7 @@ func ApiValidatePlexAuth(context *gin.Context) {
 		return
 	}
 
-	authorizationHeader := context.GetHeader("Authorization")
+	authorizationHeader := middlewares.SessionAuthorization(context, middlewares.UserSession)
 	payload, httpStatus, err := middlewares.AuthGetPayloadFromAuthorization(authorizationHeader, config, adminConfig)
 	if err != nil {
 		log.Println("Failed to get payload from Authorization token. Error: " + err.Error())
@@ -130,6 +130,8 @@ func ApiValidatePlexAuth(context *gin.Context) {
 		context.Abort()
 		return
 	}
+
+	middlewares.RefreshSessionCookie(context, middlewares.UserSession)
 
 	ipString := utilities.GetOriginIPString(context)
 	log.Println("Plex Auth JWT Token validated using Plex API." + ipString)
@@ -175,7 +177,7 @@ func ApiGetUserShareLink(context *gin.Context) {
 		return
 	}
 
-	authorizationHeader := context.GetHeader("Authorization")
+	authorizationHeader := middlewares.SessionAuthorization(context, middlewares.UserSession)
 	payload, httpStatus, err := middlewares.AuthGetPayloadFromAuthorization(authorizationHeader, config, adminConfig)
 	if err != nil {
 		log.Println("Failed to get payload from Authorization token. Error: " + err.Error())
@@ -294,7 +296,7 @@ func ApiDeleteUserShareLink(context *gin.Context) {
 	var user_name string
 	var user_id int
 
-	authorizationHeader := context.GetHeader("Authorization")
+	authorizationHeader := middlewares.SessionAuthorization(context, middlewares.UserSession)
 	payload, httpStatus, err := middlewares.AuthGetPayloadFromAuthorization(authorizationHeader, config, adminConfig)
 	if err != nil {
 		log.Println("Failed to get payload from Authorization token. Error: " + err.Error())

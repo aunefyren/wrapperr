@@ -37,7 +37,7 @@ func ApiGetConfig(context *gin.Context) {
 		return
 	}
 
-	authorizationHeader := context.GetHeader("Authorization")
+	authorizationHeader := middlewares.SessionAuthorization(context, middlewares.AdminSession)
 	payload, httpStatus, err := middlewares.AuthGetPayloadFromAuthorization(authorizationHeader, config, adminConfig)
 	if err != nil {
 		log.Println("Failed to get payload from Authorization token. Error: " + err.Error())
@@ -115,6 +115,12 @@ func ApiSetConfig(context *gin.Context) {
 			return
 		}
 	} else if config_payload.DataType == "wrapperr_data" {
+		if _, err := utilities.ParseTrustedProxies(config_payload.WrapperrData.TrustedProxies); err != nil {
+			context.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			context.Abort()
+			return
+		}
+
 		new_time, err := time.LoadLocation(config_payload.WrapperrData.Timezone)
 		if err != nil {
 			log.Println("Failed to set the new time zone. Error: " + err.Error())
@@ -137,6 +143,7 @@ func ApiSetConfig(context *gin.Context) {
 		config.WrappedDynamic = config_payload.WrapperrData.WrappedDynamic
 		config.WrappedDynamicDays = config_payload.WrapperrData.WrappedDynamicDays
 		config.WinterTheme = config_payload.WrapperrData.WinterTheme
+		config.TrustedProxies = config_payload.WrapperrData.TrustedProxies
 
 		err = files.SaveConfig(config)
 		if err != nil {
@@ -267,6 +274,7 @@ func ApiUpdateAdmin(context *gin.Context) {
 
 // API route which validates an admin JWT token
 func ApiValidateAdmin(context *gin.Context) {
+	middlewares.RefreshSessionCookie(context, middlewares.AdminSession)
 	log.Println("Admin login session JWT validated.")
 	context.JSON(http.StatusOK, gin.H{"message": "Admin session is valid."})
 }

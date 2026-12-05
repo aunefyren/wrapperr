@@ -2,11 +2,10 @@ package middlewares
 
 import (
 	"net/http"
-	"strings"
 	"sync"
 	"time"
 
-	"github.com/aunefyren/wrapperr/files"
+	"github.com/aunefyren/wrapperr/utilities"
 	"github.com/gin-gonic/gin"
 )
 
@@ -77,40 +76,20 @@ func (limiter *authLimiter) reset(ip string) {
 	delete(limiter.failures, ip)
 }
 
-// basicAuthEnabled reports whether an HTTP Basic header would be checked at all.
-// When it would not, the request is refused before any password check.
-var basicAuthEnabled = func() bool {
-	config, err := files.GetConfig()
-	if err != nil || !config.BasicAuth {
-		return false
-	}
-	_, mfaActive, err := files.GetAdminState()
-	return err == nil && !mfaActive
-}
-
-// AdminAuthRateLimit limits failed admin authentication per client. It covers
-// the admin login route, and requests carrying an HTTP Basic header while Basic
-// auth is enabled. A 401 response counts as a failure, except a bare Basic
-// challenge (no credentials were sent). Once the limit is hit, further attempts
-// get 429 until the window ends. A successful admin login clears the count.
+// AdminAuthRateLimit limits failed admin logins per client. Register it on the
+// admin login route, the only route that checks a password (HTTP Basic
+// included: other routes accept only the session). A 401 response counts as a
+// failure, except a bare Basic challenge sent before any credentials. Once the
+// limit is hit, further attempts get 429 until the window ends. A successful
+// login clears the count.
 //
-// Register it only on routes that check credentials. Browsers send saved Basic
-// credentials to every route under /api/, so on other routes (such as the
-// parallel poster loads) it would only use up reservations and return 429.
-//
-// The client is the TCP peer address, not ClientIP(): the router trusts every
-// proxy, so X-Forwarded-For would let a caller pick a fresh key per request.
-// Behind a reverse proxy, all clients therefore share the proxy's limit.
+// The client is ClientIP(). The router trusts X-Forwarded-For only from the
+// proxies in the trusted_proxies setting (none by default), so a caller cannot
+// pick a fresh key per request. Without that setting, every client behind a
+// reverse proxy shares the proxy's limit.
 func AdminAuthRateLimit() gin.HandlerFunc {
 	return func(context *gin.Context) {
-		isLogin := strings.HasSuffix(context.FullPath(), "/login/admin")
-		isBasic := strings.HasPrefix(strings.ToLower(context.GetHeader("Authorization")), "basic")
-		if !isLogin && !(isBasic && basicAuthEnabled()) {
-			context.Next()
-			return
-		}
-
-		ip := context.RemoteIP()
+		ip := context.ClientIP()
 		if !adminAuthLimiter.attempt(ip, time.Now()) {
 			context.JSON(http.StatusTooManyRequests, gin.H{"error": "Too many failed login attempts. Try again later."})
 			context.Abort()
@@ -121,9 +100,10 @@ func AdminAuthRateLimit() gin.HandlerFunc {
 
 		status := context.Writer.Status()
 		switch {
-		case status == http.StatusUnauthorized && context.Writer.Header().Get("WWW-Authenticate") == "":
+		case status == http.StatusUnauthorized &&
+			(context.Writer.Header().Get("WWW-Authenticate") == "" || context.GetBool(utilities.AuthFailedKey)):
 			// A failed attempt: keep the reservation.
-		case status == http.StatusOK && isLogin:
+		case status == http.StatusOK:
 			adminAuthLimiter.reset(ip)
 		default:
 			adminAuthLimiter.release(ip)

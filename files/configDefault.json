@@ -144,5 +144,6 @@
 	"plex_auth": true,
 	"winter_theme": true,
     "basic_auth": false,
-    "disable_admin_page": false
+    "disable_admin_page": false,
+    "trusted_proxies": ""
 }

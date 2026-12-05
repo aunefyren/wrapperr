@@ -20,7 +20,6 @@ import (
 	"github.com/aunefyren/wrapperr/routes"
 	"github.com/aunefyren/wrapperr/utilities"
 
-	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
 
 	_ "time/tzdata"
@@ -110,6 +109,9 @@ func main() {
 		}
 	}
 
+	// Remove expired share links and posters, now and daily
+	files.StartHousekeeping()
+
 	// Alert what port is in use
 	log.Println("Starting Wrapperr on port " + strconv.Itoa(config.WrapperrPort) + ".")
 
@@ -140,13 +142,34 @@ func initRouter(config models.WrapperrConfig) *gin.Engine {
 
 	router := gin.Default()
 
+	// Registered before any route so it covers all of them.
+	router.Use(middlewares.SecurityHeaders())
+
+	// Client IPs (logs, the login rate limit) and the HTTPS check for cookies
+	// read forwarding headers only from the configured proxies. Without any,
+	// the TCP peer is the client and the headers are ignored.
+	trustedProxies, err := utilities.ParseTrustedProxies(config.TrustedProxies)
+	if err != nil {
+		log.Println("Ignoring trusted_proxies. Error: " + err.Error())
+		trustedProxies = nil
+	}
+	if len(trustedProxies) == 0 {
+		trustedProxies = nil
+	}
+	if err := router.SetTrustedProxies(trustedProxies); err != nil {
+		log.Println("Failed to set trusted proxies. Error: " + err.Error())
+		router.SetTrustedProxies(nil)
+		trustedProxies = nil
+	}
+	utilities.SetTrustedProxies(trustedProxies)
+
 	router.LoadHTMLGlob("web/*/*.html")
 
 	// API endpoint
 	api := router.Group(root + "/api")
 	{
-		// Only on routes that check credentials: browsers send saved Basic
-		// credentials to every /api route, including parallel poster loads.
+		// Failed admin logins are limited per client. The login is the only
+		// route that checks a password; the rest take the session cookie.
 		limit := middlewares.AdminAuthRateLimit()
 
 		// Requires no auth token
@@ -161,8 +184,9 @@ func initRouter(config models.WrapperrConfig) *gin.Engine {
 			// usage pages
 			open.POST("/get/share-link", routes.ApiGetShareLink)
 			open.POST("/login/plex-auth", routes.ApiLoginPlexAuth)
+			open.POST("/logout", routes.ApiLogout)
 			open.GET("/get/poster/:serverHash/:filename", routes.ApiGetPoster)
-			open.POST("/download/poster", limit, routes.ApiDownloadPoster)
+			open.POST("/download/poster", routes.ApiDownloadPoster)
 
 			// admin pages
 			open.POST("/login/admin", limit, routes.ApiLogInAdmin)
@@ -170,14 +194,14 @@ func initRouter(config models.WrapperrConfig) *gin.Engine {
 		}
 
 		// Can be user auth based on config
-		both := api.Group("", limit)
+		both := api.Group("")
 		{
 			both.POST("/create/share-link", routes.ApiCreateShareLink)
 			both.POST("/get/statistics", routes.ApiWrapperGetStatistics)
 		}
 
 		// Must include an auth token (With Plex auth)
-		auth := api.Group("", limit).Use(middlewares.AuthMiddleware(false))
+		auth := api.Group("").Use(middlewares.AuthMiddleware(false))
 		{
 			auth.POST("/get/login-url", routes.ApiGetLoginURL)
 			auth.POST("/validate/plex-auth", routes.ApiValidatePlexAuth)
@@ -186,7 +210,7 @@ func initRouter(config models.WrapperrConfig) *gin.Engine {
 		}
 
 		// Must include an auth token (With admin)
-		admin := api.Group("", limit).Use(middlewares.AuthMiddleware(true))
+		admin := api.Group("").Use(middlewares.AuthMiddleware(true))
 		{
 			admin.POST("/validate/admin", routes.ApiValidateAdmin)
 			admin.POST("/get/tautulli-connection", routes.ApiGetTautulliConncection)
@@ -207,17 +231,6 @@ func initRouter(config models.WrapperrConfig) *gin.Engine {
 			admin.POST("/clean/poster-cache", routes.ApiCleanPosterCache)
 		}
 	}
-
-	router.Use(cors.New(cors.Config{
-		AllowOrigins: []string{"*"},
-		// AllowAllOrigins:  true,
-		AllowMethods:     []string{"GET", "POST"},
-		AllowHeaders:     []string{"Origin", "Content-Type", "Authorization", "Access-Control-Allow-Origin"},
-		ExposeHeaders:    []string{"Content-Length"},
-		AllowCredentials: true,
-		AllowOriginFunc:  func(origin string) bool { return true },
-		MaxAge:           12 * time.Hour,
-	}))
 
 	// Static endpoint for different directories
 	router.Static(root+"/assets", "./web/assets")
@@ -325,6 +338,7 @@ func parseFlags(configFile models.WrapperrConfig) (models.WrapperrConfig, error)
 	var useLogs = flag.String("uselogs", boolToFlagString(configFile.UseLogs), "If logs are written to file and stdout.")
 	var winterTheme = flag.String("wintertheme", boolToFlagString(configFile.WinterTheme), "If the winter theme is enabled.")
 	var disableAdminPage = flag.String("disableadminpage", boolToFlagString(configFile.DisableAdminPage), "If the admin web pages are disabled.")
+	var trustedProxies = flag.String("trustedproxies", configFile.TrustedProxies, "Comma-separated IPs/CIDR ranges of reverse proxies whose X-Forwarded-For/-Proto headers are trusted.")
 
 	// Development/testing only: point Plex Auth at another plex.tv-compatible
 	// server (see docker-test/). These are never persisted to config.json.
@@ -394,6 +408,12 @@ func parseFlags(configFile models.WrapperrConfig) (models.WrapperrConfig, error)
 	}
 	if provided["disableadminpage"] {
 		configFile.DisableAdminPage = strings.EqualFold(*disableAdminPage, "true")
+	}
+	if provided["trustedproxies"] {
+		if _, err := utilities.ParseTrustedProxies(*trustedProxies); err != nil {
+			return configFile, err
+		}
+		configFile.TrustedProxies = *trustedProxies
 	}
 
 	// Failsafe, if port is 0, set to default 8282

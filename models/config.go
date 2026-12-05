@@ -22,6 +22,7 @@ type WrapperrConfig struct {
 	BasicAuth          bool              `json:"basic_auth"`
 	WinterTheme        bool              `json:"winter_theme"`
 	DisableAdminPage   bool              `json:"disable_admin_page"`
+	TrustedProxies     string            `json:"trusted_proxies"`
 }
 
 type SetWrapperrConfig struct {
@@ -45,5 +46,6 @@ type SetWrapperrConfig struct {
 		WinterTheme        bool   `json:"winter_theme"`
 		WrappedDynamic     bool   `json:"wrapped_dynamic"`
 		WrappedDynamicDays int    `json:"wrapped_dynamic_days"`
+		TrustedProxies     string `json:"trusted_proxies"`
 	} `json:"wrapperr_data"`
 }

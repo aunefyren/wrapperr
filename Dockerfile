@@ -35,12 +35,11 @@ RUN apt-get update \
 	&& apt-get install -y --no-install-recommends ca-certificates curl \
 	&& rm -rf /var/lib/apt/lists/*
 
-# Only what Wrapperr reads at runtime: the binary, the web UI, the default
-# config/timezone JSON in ./files, and the ./config data directory.
+# Only what Wrapperr reads at runtime: the binary (the default config and the
+# timezone list are compiled into it), the web UI, and the ./config directory.
 COPY --from=builder /out/wrapperr /app/wrapperr
 COPY entrypoint.sh /app/entrypoint.sh
 COPY web/ /app/web/
-COPY files/*.json /app/files/
 COPY config/README.md /app/config/README.md
 
 RUN chmod +x /app/wrapperr /app/entrypoint.sh

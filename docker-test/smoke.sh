@@ -21,10 +21,33 @@ fail() { echo "FAIL  $1${2:+ :: $2}"; FAILS=$((FAILS + 1)); }
 check() { # check <name> <jq filter that must be true> <json>
 	if printf '%s' "$3" | jq -e "$2" >/dev/null 2>&1; then pass "$1"; else fail "$1" "$(printf '%s' "$3" | head -c 300)"; fi
 }
-post() { curl -sS -X POST "$WR/$1" -H 'Content-Type: application/json' ${3:+-H "Authorization: $3"} --data "${2:-{\}}"; }
+# post <path> [json] [auth]: auth is "jar:<cookie file>" (a browser session)
+# or an Authorization header value (an API client).
+post() {
+	case "${3:-}" in
+		jar:*) curl -sS -X POST "$WR/$1" -H 'Content-Type: application/json' -b "${3#jar:}" --data "${2:-{\}}" ;;
+		*) curl -sS -X POST "$WR/$1" -H 'Content-Type: application/json' ${3:+-H "Authorization: $3"} --data "${2:-{\}}" ;;
+	esac
+}
+# jar_token <cookie file> <name>: the value of a cookie in a curl cookie jar.
+jar_token() { awk -v n="$2" '$6 == n { print $7 }' "$1" | tail -n 1; }
 
-TOKEN=$(post login/admin '{"admin_username":"admin","admin_password":"Password123"}' | jq -r .data)
-ADMIN="Bearer $TOKEN"
+TMP=$(mktemp -d)
+ADMIN_JAR="$TMP/admin.jar"
+LOGIN=$(curl -sS -D "$TMP/login.headers" -c "$ADMIN_JAR" -X POST "$WR/login/admin" -H 'Content-Type: application/json' \
+	--data '{"admin_username":"admin","admin_password":"Password123"}')
+ADMIN="jar:$ADMIN_JAR"
+TOKEN=$(jar_token "$ADMIN_JAR" wrapperr-admin)
+
+# Sessions live in HttpOnly cookies: the login body must not carry the JWT.
+check "admin login sets no token in the body" '.error == false and .data == null' "$LOGIN"
+if grep -i '^set-cookie: wrapperr-admin=' "$TMP/login.headers" | grep -qi 'httponly' \
+	&& grep -i '^set-cookie: wrapperr-admin=' "$TMP/login.headers" | grep -qi 'samesite=strict'; then
+	pass "admin session cookie is HttpOnly and SameSite=Strict"
+else
+	fail "admin session cookie is HttpOnly and SameSite=Strict" "$(grep -i '^set-cookie' "$TMP/login.headers" | head -c 300)"
+fi
+[ -n "$TOKEN" ] && pass "admin session cookie stored" || fail "admin session cookie stored"
 
 check "wrapperr reports configured" '.wrapperr_configured == true' "$(post get/wrapperr-version)"
 check "admin config needs auth" '.error != null' "$(post get/config)"
@@ -34,6 +57,13 @@ check "admin login without credentials gives no token" '.data == null and .error
 check "basic auth refused when disabled" '.error != null' \
 	"$(post get/config '{}' "Basic $(printf 'admin:Password123' | base64)")"
 check "admin can read config" '.data.tautulli_config[0].tautulli_ip == "mock-tautulli"' "$(post get/config '{}' "$ADMIN")"
+check "bearer header works for API clients" '.data.tautulli_config != null' "$(post get/config '{}' "Bearer $TOKEN")"
+check "lowercase bearer scheme accepted" '.data.tautulli_config != null' "$(post get/config '{}' "bearer $TOKEN")"
+check "session cookie refused on a cross-site request" '.error != null' \
+	"$(curl -sS -X POST "$WR/get/config" -H 'Content-Type: application/json' -H 'Sec-Fetch-Site: cross-site' -b "$ADMIN_JAR" --data '{}')"
+check "session cookie refused from a foreign origin" '.error != null' \
+	"$(curl -sS -X POST "$WR/get/config" -H 'Content-Type: application/json' -H 'Origin: https://evil.test' -b "$ADMIN_JAR" --data '{}')"
+check "admin session cookie not accepted as a user session" '.error != null' "$(post validate/plex-auth '{}' "$ADMIN")"
 # The JWT signing key and Tautulli API keys never leave the server.
 check "admin config hides secrets" '(.data.private_key // "") == "" and all(.data.tautulli_config[]; .tautulli_apikey == "********")' \
 	"$(post get/config '{}' "$ADMIN")"
@@ -52,9 +82,21 @@ if [ "$PLEX_AUTH" = "true" ]; then
 	PIN=$(curl -sS -X POST "$MP/api/v2/pins" -d 'strong=true&X-Plex-Client-Identifier=smoke')
 	CODE=$(printf '%s' "$PIN" | jq -r .code); ID=$(printf '%s' "$PIN" | jq -r .id)
 	curl -sS -X POST "$MP/__mock/plex/approve" -d "{\"code\":\"$CODE\",\"username\":\"kari\"}" >/dev/null
-	USER_TOKEN=$(post login/plex-auth "{\"id\":$ID,\"code\":\"$CODE\"}" | jq -r .data)
-	[ -n "$USER_TOKEN" ] && [ "$USER_TOKEN" != "null" ] && pass "plex auth login" || fail "plex auth login"
-	USER_AUTH="Bearer $USER_TOKEN"
+	USER_JAR="$TMP/user.jar"
+	PLEX_LOGIN=$(curl -sS -c "$USER_JAR" -X POST "$WR/login/plex-auth" -H 'Content-Type: application/json' --data "{\"id\":$ID,\"code\":\"$CODE\"}")
+	check "plex auth login sets no token in the body" '.error == false and .data == null' "$PLEX_LOGIN"
+	USER_TOKEN=$(jar_token "$USER_JAR" wrapperr-user)
+	[ -n "$USER_TOKEN" ] && pass "plex auth login" || fail "plex auth login"
+	# The Plex token is encrypted inside the JWT, not readable claims.
+	CLAIMS=$(printf '%s' "$USER_TOKEN" | cut -d. -f2 | tr '_-' '/+')
+	while [ $(( ${#CLAIMS} % 4 )) -ne 0 ]; do CLAIMS="$CLAIMS="; done
+	if printf '%s' "$CLAIMS" | base64 -d 2>/dev/null | grep -q 'mock-token-'; then
+		fail "plex token is not readable in the session JWT"
+	else
+		pass "plex token is not readable in the session JWT"
+	fi
+	USER_AUTH="jar:$USER_JAR"
+	check "plex session validates" '.error != true and .message != null' "$(post validate/plex-auth '{}' "$USER_AUTH")"
 	check "statistics need plex login" '.error != null' "$(post get/statistics '{}')"
 	STATS=$(post get/statistics '{}' "$USER_AUTH")
 	LINK=$(post create/share-link '{"data":{}}' "$USER_AUTH")
@@ -77,8 +119,9 @@ check "share link opens" '.content.data.user.name == "kari"' "$(post get/share-l
 check "bogus share link rejected" '.error != null' "$(post get/share-link '{"hash":"../../config/config"}')"
 
 # Posters are fetched from Tautulli in the background after a statistics
-# request, then served by Wrapperr from disk.
-POSTER=$(printf '%s' "$STATS" | jq -r '.user.user_movies.data.movies_duration[0] | "\(.tautulli_server_hash)/\(.rating_key).jpg"')
+# request, then served by Wrapperr from disk, named after the thumb's
+# metadata ID.
+POSTER=$(printf '%s' "$STATS" | jq -r '.user.user_movies.data.movies_duration[0] | "\(.tautulli_server_hash)/\(.thumb | capture("/library/metadata/(?<id>[0-9]+)/thumb").id).jpg"')
 i=0
 until curl -fsS -o /dev/null "$WR/get/poster/$POSTER"; do
 	i=$((i + 1)); [ $i -gt 15 ] && break; sleep 1
@@ -88,6 +131,20 @@ for p in "..%2f..%2fconfig/config.json" "x/..%2f..%2fconfig.json" "..%5c..%5ccon
 	code=$(curl -s -o /dev/null -w '%{http_code}' "$WR/get/poster/$p")
 	[ "$code" -ge 400 ] && pass "poster traversal blocked ($p -> $code)" || fail "poster traversal blocked" "$p -> $code"
 done
+
+# Pages carry a strict Content-Security-Policy: scripts only from Wrapperr.
+CSP=$(curl -sS -o /dev/null -D - "${WR%/api}/" | tr -d '\r' | sed -n 's/^[Cc]ontent-[Ss]ecurity-[Pp]olicy: //p')
+case "$CSP" in
+	*"script-src 'self';"*) pass "front page has a strict CSP" ;;
+	*) fail "front page has a strict CSP" "$CSP" ;;
+esac
+
+# Logging out clears the cookie (on a copy of the jar, so the session above
+# is left alone).
+cp "$ADMIN_JAR" "$TMP/logout.jar"
+curl -sS -o /dev/null -b "$TMP/logout.jar" -c "$TMP/logout.jar" -X POST "$WR/logout" -H 'Content-Type: application/json' --data '{"session":"admin"}'
+check "logout ends the admin session" '.error != null' "$(post get/config '{}' "jar:$TMP/logout.jar")"
+rm -rf "$TMP"
 
 echo
 [ "$FAILS" -eq 0 ] && echo "All smoke checks passed." || echo "$FAILS smoke check(s) failed."

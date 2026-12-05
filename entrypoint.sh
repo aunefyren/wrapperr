@@ -31,6 +31,7 @@ v=$(pick USE_CACHE usecache);              [ -n "$v" ] && set -- "$@" --usecache
 v=$(pick USE_LOGS uselogs);                [ -n "$v" ] && set -- "$@" --uselogs "$v"
 v=$(pick WINTER_THEME wintertheme);        [ -n "$v" ] && set -- "$@" --wintertheme "$v"
 v=$(pick DISABLE_ADMIN_PAGE disableadminpage); [ -n "$v" ] && set -- "$@" --disableadminpage "$v"
+v=$(pick TRUSTED_PROXIES trustedproxies);  [ -n "$v" ] && set -- "$@" --trustedproxies "$v"
 # Development/testing only (see docker-test/): point Plex Auth at a mock plex.tv.
 [ -n "$PLEX_API_URL" ] && set -- "$@" --plexapiurl "$PLEX_API_URL"
 [ -n "$PLEX_PUBLIC_URL" ] && set -- "$@" --plexpublicurl "$PLEX_PUBLIC_URL"

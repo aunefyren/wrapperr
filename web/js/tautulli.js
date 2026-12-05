@@ -4,57 +4,57 @@ function loadAdminPage() {
 
     var html = '<div>';
     html += '<div class="form-group newline">';
-    html += `<button class="form-control btn" name="admin_menu_return_button" id="admin_menu_return_button" onclick="AdminPageRedirect();"><img src="${root}/assets/trash.svg" class="btn_logo"></img><p2 id="admin_menu_return_button_text">Return</p2></button>`;
+    html += `<button class="form-control btn" name="admin_menu_return_button" id="admin_menu_return_button" data-action="AdminPageRedirect"><img src="${root}/assets/trash.svg" class="btn_logo"></img><p2 id="admin_menu_return_button_text">Return</p2></button>`;
     html += '</div>';
 
     html += '<div class="form-group newline">';
     html += '<hr>';
     html += '</div>';
 
-    html += '<form id="set_tautulli_form" onsubmit="return false;">'
+    html += '<form id="set_tautulli_form">'
 
     for(var i = 0; i < tautulli.length; i++) {
 
         if(tautulli.length > 1) {
             html += '<div class="form-group newline">';
-            html += `<button style="" type="button" class="form-control btn" id="remove_tautulli_${i}" onclick="remove_tautulli_server(${i});"><img src="${root}/assets/trash.svg" class="btn_logo"><p2 id="test_tautulli_text">Remove Tautulli server</p2></button>`;
+            html += `<button style="" type="button" class="form-control btn" id="remove_tautulli_${i}" data-action="remove_tautulli_server" data-index="${i}"><img src="${root}/assets/trash.svg" class="btn_logo"><p2 id="test_tautulli_text">Remove Tautulli server</p2></button>`;
             html += '</div>';
         }
 
         html += '<div class="form-group">';
         html += '<label for="tautulli_name_' + i + '" title="Just what we shall name your server.">Tautulli Server name:</label>';
-        html += '<input type="text" class="form-control" id="tautulli_name_' + i + '" value="' + tautulli[i].tautulli_name + '" autocomplete="off" required placeholder="" required /><br>';
+        html += '<input type="text" class="form-control" id="tautulli_name_' + i + '" value="' + escapeHtml(tautulli[i].tautulli_name) + '" autocomplete="off" required placeholder="" required /><br>';
         html += '</div>';
 
         html += '<div class="form-group">';
         html += '<label for="tautulli_apikey_' + i + '" title="The API key is needed for Plex-Wrapped to interact with Tautulli. Commonly found at Tautulli->Settings->Web Interface->API Key. A saved key is hidden; leave it unchanged to keep it. It must be re-entered if the IP, port, URL base or HTTPS setting changes.">Tautulli API key:</label>';
         // The server only sends a placeholder for saved keys. "new-password" stops browsers autofilling the admin password here.
-        html += '<input type="password" class="form-control" id="tautulli_apikey_' + i + '" value="' + tautulli[i].tautulli_apikey + '" autocomplete="new-password" required placeholder="" /><br>';
+        html += '<input type="password" class="form-control" id="tautulli_apikey_' + i + '" value="' + escapeHtml(tautulli[i].tautulli_apikey) + '" autocomplete="new-password" required placeholder="" /><br>';
         html += '</div>';
 
         html += '<div class="form-group">';
         html += '<label for="tautulli_ip_' + i + '" title="The IP address or domain that connects to Tautulli. No subfolders, as this is another setting, but subdomains can be defined.">IP or domain for Tautulli connection:</label>';
-        html += '<input type="text" class="form-control" id="tautulli_ip_' + i + '" value="' + tautulli[i].tautulli_ip + '" required placeholder="" /><br>';
+        html += '<input type="text" class="form-control" id="tautulli_ip_' + i + '" value="' + escapeHtml(tautulli[i].tautulli_ip) + '" required placeholder="" /><br>';
         html += '</div>';
 
         html += '<div class="form-group">';
         html += '<label for="tautulli_port_' + i + '" title="The port Tautulli uses for connections. Typically 80 or 443 if a domain is used.">Port for Tautulli:</label>';
-        html += '<input type="number" class="form-control" id="tautulli_port_' + i + '" value="' + tautulli[i].tautulli_port + '" placeholder="" required /><br>';
+        html += '<input type="number" class="form-control" id="tautulli_port_' + i + '" value="' + escapeHtml(tautulli[i].tautulli_port) + '" placeholder="" required /><br>';
         html += '</div>';
 
         html += '<div class="form-group">';
         html += '<label for="tautulli_length_' + i + '" title="The max amount of entries Tautulli responds with during API calls. Typically doesn\'t need to be changed, but if you have more than 5000 entries in a day, they won\'t be loaded.">Tautlli item length:</label>';
-        html += '<input type="number" min="0" class="form-control" id="tautulli_length_' + i + '" value="' + tautulli[i].tautulli_length + '" autocomplete="off" placeholder="" required /><br>';
+        html += '<input type="number" min="0" class="form-control" id="tautulli_length_' + i + '" value="' + escapeHtml(tautulli[i].tautulli_length) + '" autocomplete="off" placeholder="" required /><br>';
         html += '</div>';
 
         html += '<div class="form-group">';
         html += '<label for="tautulli_root_' + i + '" title="Subfolder for Tautulli, no slashes needed at the beginning or end. It is the folder accessed after the main IP/domain. For example: \'tautulli.com/subfolder\' would mean you enter \'subfolder\' here.">Tautulli URL Base: (Optional)</label>';
-        html += '<input type="text" class="form-control" id="tautulli_root_' + i + '" value="' + tautulli[i].tautulli_root + '" autocomplete="off" placeholder=""/><br>';
+        html += '<input type="text" class="form-control" id="tautulli_root_' + i + '" value="' + escapeHtml(tautulli[i].tautulli_root) + '" autocomplete="off" placeholder=""/><br>';
         html += '</div>';
 
         html += '<div class="form-group">';
         html += '<label for="tautulli_libraries_' + i + '" title="Comma separated list of ID\'s to use for statistics. If none are given, it will search all.">Library ID\'s to use: (Optional)</label>';
-        html += '<input type="text" class="form-control" id="tautulli_libraries_' + i + '" value="' + tautulli[i].tautulli_libraries + '" autocomplete="off" placeholder=""/><br>';
+        html += '<input type="text" class="form-control" id="tautulli_libraries_' + i + '" value="' + escapeHtml(tautulli[i].tautulli_libraries) + '" autocomplete="off" placeholder=""/><br>';
         html += '</div>';
 
         html += '<div class="form-group newline">';
@@ -79,7 +79,7 @@ function loadAdminPage() {
         html += '</div>';
 
         html += '<div class="form-group newline">';
-        html += `<button style="background-color: lightgrey;" type="button" class="form-control btn" id="test_connection_${i}" onclick="test_tautulli_connection('${i}')"><img src="${root}/assets/synchronize.svg" class="btn_logo"><p2 id="test_tautulli_text">Test Tautulli connection</p2></button>`;
+        html += `<button style="background-color: lightgrey;" type="button" class="form-control btn" id="test_connection_${i}" data-action="test_tautulli_connection" data-index="${i}"><img src="${root}/assets/synchronize.svg" class="btn_logo"><p2 id="test_tautulli_text">Test Tautulli connection</p2></button>`;
         html += '</div>';
 
         html += '<div class="form-group newline">';
@@ -89,7 +89,7 @@ function loadAdminPage() {
     }
 
     html += '<div class="form-group newline">';
-    html += `<button style="" type="button" class="form-control btn" id="add_tautulli_server" onclick="additional_tautulli_server();"><img src="${root}/assets/plus.svg" class="btn_logo"><p2 id="test_tautulli_text">Add Tautulli server</p2></button>`;
+    html += `<button style="" type="button" class="form-control btn" id="add_tautulli_server" data-action="additional_tautulli_server"><img src="${root}/assets/plus.svg" class="btn_logo"><p2 id="test_tautulli_text">Add Tautulli server</p2></button>`;
     html += '</div>';
 
     html += '<div class="form-group newline">';
@@ -111,7 +111,7 @@ function loadAdminPage() {
     html += '</div>';
 
     html += '<div class="form-group newline">';
-    html += `<button type="submit" class="form-control btn" onclick="set_tautulli_settings_call();" id="set_tautulli_form_button"><img src="${root}/assets/done.svg" class="btn_logo"></img><p2 id="set_tautulli_form_button_text">Save</p2></button>`;
+    html += `<button type="submit" class="form-control btn" data-action="set_tautulli_settings_call" id="set_tautulli_form_button"><img src="${root}/assets/done.svg" class="btn_logo"></img><p2 id="set_tautulli_form_button_text">Save</p2></button>`;
     html += '</div>';
 
     html += '</form>';
@@ -332,7 +332,6 @@ function set_tautulli_settings_call_two(clear_cache, clear_poster_cache, tautull
     xhttp.withCredentials = true;
     xhttp.open("post", api_url + "set/config");
     xhttp.setRequestHeader("Content-Type", "application/json;charset=UTF-8");
-    xhttp.setRequestHeader("Authorization", cookie);
     xhttp.send(tautulli_settings_data);
     return;
 }
@@ -390,6 +389,12 @@ function test_tautulli_connection(tautulli_id) {
     xhttp.withCredentials = true;
     xhttp.open("post", api_url + 'get/tautulli-connection');
     xhttp.setRequestHeader("Content-Type", "application/json;charset=UTF-8");
-    xhttp.setRequestHeader("Authorization", cookie);
     xhttp.send(config_data);
 }
+
+registerActions({
+    additional_tautulli_server: function() { additional_tautulli_server(); },
+    set_tautulli_settings_call: function() { set_tautulli_settings_call(); },
+    remove_tautulli_server: function(element) { remove_tautulli_server(Number(element.getAttribute("data-index"))); },
+    test_tautulli_connection: function(element) { test_tautulli_connection(element.getAttribute("data-index")); }
+});

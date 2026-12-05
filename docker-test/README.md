@@ -25,8 +25,10 @@ Admin: `admin` / `Password123` at `/admin`.
 | `mock-plex` | 18283 | plex.tv double: PINs, `/api/v2/user`, a fake sign-in page at `/auth` |
 
 The ports are off Wrapperr's default 8282 so a `go run .` dev instance can run
-next to the harness. Each git worktree gets its own compose project and port
-slot (`18280 + 10n`), so parallel checkouts don't collide.
+next to the harness. Each checkout gets its own compose project and port
+slot (`18280 + 10n`), so parallel checkouts don't collide: `setup.sh` skips
+slots recorded by other git worktrees and slots whose ports another compose
+project publishes or something else listens on (separate clones included).
 
 The mocks are a tiny stdlib-only Go program in `mock/`, one image with
 `MOCK_MODE=tautulli|plex`.
@@ -104,8 +106,9 @@ from inside the compose network. Example repro:
 
 ```sh
 ./scenario.sh redirect
-TOKEN=$(curl -s -XPOST localhost:18282/api/login/admin -d '{"admin_username":"admin","admin_password":"Password123"}' | jq -r .data)
-curl -s -XPOST localhost:18282/api/get/tautulli-connection -H "Authorization: Bearer $TOKEN" \
+# The login sets an HttpOnly cookie; keep it in a cookie jar.
+curl -s -c /tmp/wr.jar -XPOST localhost:18282/api/login/admin -d '{"admin_username":"admin","admin_password":"Password123"}'
+curl -s -b /tmp/wr.jar -XPOST localhost:18282/api/get/tautulli-connection \
   -d '{"tautulli_ip":"mock-tautulli","tautulli_port":8080,"tautulli_apikey":"redirect"}'
 curl -s localhost:18281/__mock/canary-hits | jq length    # 0: the redirect was not followed
 ./scenario.sh demo

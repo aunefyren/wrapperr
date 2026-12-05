@@ -1,15 +1,9 @@
-function cookie_login_actions() {
+function cookie_login_actions(has_session) {
 
-    // Get the cookie from the browser
-    cookie = get_cookie('wrapperr-user');
-
-    // If the cookie exists and 'plex_identity' is false, 
-    if(cookie && !plex_identity) {
-        document.getElementById('search_wrapped_form').style.display = 'block';
-        document.getElementById('plex_login_form').style.display = 'none';
-        document.getElementById('sign_out_div').style.display = 'block';
-        
-        validate_cookie_user(cookie);
+    // The session cookie is HttpOnly, so the page cannot see it. The version
+    // reply says whether one is present; if so, validate it against Plex.
+    if(has_session && !plex_identity) {
+        validate_cookie_user();
     }
 
 }
@@ -48,13 +42,12 @@ function wrapped_link_actions(hash) {
     xhttp.withCredentials = true;
     xhttp.open("post", api_url + "get/share-link");
     xhttp.setRequestHeader("Content-Type", "application/json;charset=UTF-8");
-    xhttp.setRequestHeader("Authorization", cookie);
     xhttp.send(hash_data);
 }
 
 function sign_out() {
 
-    set_cookie("wrapperr-user", "", 1);
+    end_session("user");
     document.getElementById('search_wrapped_form').style.display = 'none';
     document.getElementById('plex_login_form').style.display = 'block';
     document.getElementById("plex_login_button").disabled = false;
@@ -199,8 +192,7 @@ function check_token(code, id) {
             if(result.error) {
                 reset_button();
             } else {
-                tokenPrefix = "Bearer "
-                set_cookie("wrapperr-user", tokenPrefix+result.data, 7);
+                // The server has set the session cookie.
                 location.reload();
             }
         }
@@ -218,7 +210,7 @@ function reset_button() {
     document.getElementById("plex_login_button").style.opacity = '1';
 }
 
-function validate_cookie_user(cookie) {
+function validate_cookie_user() {
     var xhttp = new XMLHttpRequest();
     xhttp.onreadystatechange = function() {
         if (this.readyState == 4) {
@@ -235,16 +227,19 @@ function validate_cookie_user(cookie) {
             //console.log(result);
 
             if(result.error) {
-                set_cookie("wrapperr-user", "", 1);
+                // No session, or an expired one: keep the Plex sign-in.
                 document.getElementById('search_wrapped_form').style.display = 'none';
                 document.getElementById('sign_out_div').style.display = 'none';
                 document.getElementById('plex_login_form').style.display = 'block';
             } else {
+                document.getElementById('search_wrapped_form').style.display = 'block';
+                document.getElementById('plex_login_form').style.display = 'none';
+                document.getElementById('sign_out_div').style.display = 'block';
                 document.getElementById("plex_login_button").disabled = true;
                 document.getElementById("plex_login_button").style.opacity = '0.5';
                 document.getElementById("search_wrapped_button").disabled = false;
                 document.getElementById("search_wrapped_button").style.opacity = '1';
-                get_user_links(cookie);
+                get_user_links();
             }
 
         }
@@ -252,12 +247,11 @@ function validate_cookie_user(cookie) {
     xhttp.withCredentials = true;
     xhttp.open("post", api_url + "validate/plex-auth");
     xhttp.setRequestHeader("Content-Type", "application/json;charset=UTF-8");
-    xhttp.setRequestHeader("Authorization", cookie);
     xhttp.send();
     return;
 }
 
-function get_user_links(cookie) {
+function get_user_links() {
     
     cookie_form = {};
     var cookie_data = JSON.stringify(cookie_form);
@@ -286,7 +280,6 @@ function get_user_links(cookie) {
     xhttp.withCredentials = true;
     xhttp.open("post", "api/get/user-share-link");
     xhttp.setRequestHeader("Content-Type", "application/json;charset=UTF-8");
-    xhttp.setRequestHeader("Authorization", cookie);
     xhttp.send(cookie_data);
     return;
 }
@@ -401,7 +394,7 @@ function get_wrapper_version(link_mode, hash) {
                 // If configured and using Plex Auth, call function
                 // If not configured throw error
                 if(result.plex_auth && wrapperr_configured) {
-                    cookie_login_actions();
+                    cookie_login_actions(result.user_session);
                     plex_login();
                 } else if(!wrapperr_configured) {
                     document.getElementById('results_error').innerHTML = "Wrapperr is not configured.";
@@ -530,7 +523,6 @@ function delete_link_user() {
     xhttp.withCredentials = true;
     xhttp.open("post", api_url + "delete/user-share-link");
     xhttp.setRequestHeader("Content-Type", "application/json;charset=UTF-8");
-    xhttp.setRequestHeader("Authorization", cookie);
     xhttp.send(cookie_data);
     return;
 }
@@ -540,19 +532,19 @@ function wrapperr_search_function(searchTitle) {
     var html = '';
     
     html += '<div class="form-group">';
-        html += `<label for="plex_identity" title="${searchTitle}">${searchTitle}</label>`;
+        html += `<label for="plex_identity" title="${escapeHtml(searchTitle)}">${escapeHtml(searchTitle)}</label>`;
         html += '<input type="text" class="form-control" id="plex_identity" value="" autocomplete="on" required />';
     html += '</div>';
 
     html += '<div class="form-group" id="search_wrapped_button">';
-        html += '<button class="form-control btn" name="search_wrapped_button" id="search_wrapped_button" style="opacity: 1;" onclick="search_wrapperr_no_auth()">';
+        html += '<button class="form-control btn" name="search_wrapped_button" id="search_wrapped_button" style="opacity: 1;" data-action="search_wrapperr_no_auth">';
             html += '<img src="assets/done.svg" class="btn_logo">';
             html += '<p2 id="search_wrapped_button_text">Unwrap</p2>';
         html += '</button>';
     html += '</div>';
 
     html += '<div class="form-group" id="sign_out_div" style="display: none;">';
-        html += '<button class="form-control btn" name="plex_signout_button" id="plex_signout_button" onclick="sign_out()">';
+        html += '<button class="form-control btn" name="plex_signout_button" id="plex_signout_button" data-action="sign_out">';
             html += '<img src="assets/close.svg" class="btn_logo">';
             html += '<p2 id="plex_signout_button_text">Sign Out</p2>';
         html += '</button>';
@@ -581,3 +573,13 @@ function search_wrapperr_no_auth(){
     get_functions();
 
 }
+
+// Front page actions (see registerActions in functions.js).
+registerActions({
+    search_wrapperr: function() { search_wrapperr(); },
+    search_wrapperr_no_auth: function() { search_wrapperr_no_auth(); },
+    sign_out: function() { sign_out(); },
+    pop_up_login: function() { pop_up_login(); },
+    open_link_user: function() { open_link_user(); },
+    delete_link_user: function() { delete_link_user(); }
+});

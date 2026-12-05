@@ -30,10 +30,15 @@ func (payload *Payload) Valid() (err error) {
 
 type Payload struct {
 	jwt.RegisteredClaims
-	ID        uuid.UUID `json:"id"`
-	Username  string    `json:"username"`
-	Admin     bool      `json:"admin"`
-	AuthToken string    `json:"authtoken"`
+	ID       uuid.UUID `json:"id"`
+	Username string    `json:"username"`
+	Admin    bool      `json:"admin"`
+	// AuthToken is the user's Plex token. It is never serialized as is: the
+	// JWT carries it encrypted in PlexToken, so the session cookie does not
+	// reveal it. Tokens from older versions held it in a plain "authtoken"
+	// claim, which is ignored, so those sessions must sign in again.
+	AuthToken string `json:"-"`
+	PlexToken string `json:"pt,omitempty"`
 }
 
 type JWTMaker struct {

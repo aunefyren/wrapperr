@@ -116,11 +116,12 @@ How it works:
 | `WRAPPERR_ROOT` | `--wrapperrroot` | `wrapperr_root` | string | Sub-path Wrapperr is served from (reverse-proxy root). |
 | `CREATE_SHARE_LINK` | `--createsharelink` | `create_share_links` | bool | Allow users to generate shareable links. |
 | `PLEX_AUTH` | `--plexauth` | `plex_auth` | bool | Require users to log in with Plex Auth. |
-| `BASIC_AUTH` | `--basicauth` | `basic_auth` | bool | Require HTTP Basic auth for admin routes. |
+| `BASIC_AUTH` | `--basicauth` | `basic_auth` | bool | Use the browser's login prompt (HTTP Basic) for the admin login instead of the login form. |
 | `USE_CACHE` | `--usecache` | `use_cache` | bool | Cache Tautulli data to disk. |
 | `USE_LOGS` | `--uselogs` | `use_logs` | bool | Write logs to file and stdout. |
 | `WINTER_THEME` | `--wintertheme` | `winter_theme` | bool | Enable the winter theme. |
 | `DISABLE_ADMIN_PAGE` | `--disableadminpage` | `disable_admin_page` | bool | Disable the admin web pages. |
+| `TRUSTED_PROXIES` | `--trustedproxies` | `trusted_proxies` | string | Comma-separated IPs/CIDR ranges of your reverse proxies (e.g. `172.18.0.0/16`). Only these may set `X-Forwarded-For`/`X-Forwarded-Proto`. Empty (default) trusts none. Restart to apply. |
 | `PUID` | _Docker only_ | — | int | UID the container runs Wrapperr as (default `1000`). |
 | `PGID` | _Docker only_ | — | int | GID the container runs Wrapperr as (default `1000`). |
 
@@ -136,7 +137,7 @@ For Docker `run`/Compose examples (including `PUID`/`PGID` and volume mounts) se
 
 > The original lowercase Docker variable names (`port`, `timezone`, `applicationname`, `createsharelink`, `plexauth`) are still accepted as a fallback, but the `UPPER_SNAKE_CASE` names above are preferred.
 
-> **Note on MFA and Basic auth:** Admin MFA (TOTP) only applies to the standard username/password login. When `BASIC_AUTH` is enabled, admin authentication goes through the browser's HTTP Basic prompt, which has no field for a one-time code, so the MFA step is skipped. Don't rely on MFA as a second factor while Basic auth is enabled — pick one or the other.
+> **Note on Basic auth:** With `BASIC_AUTH` enabled, the admin login asks for the username and password through the browser's HTTP Basic prompt and then starts a normal session (an HttpOnly cookie). Basic credentials are only accepted by the login itself, not by the other admin routes. MFA still applies: the login page asks for the one-time code next to the browser prompt.
 
 <br>
 <br>

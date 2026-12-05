@@ -1,12 +1,10 @@
 package middlewares
 
 import (
-	"encoding/base64"
 	"errors"
 	"log"
 	"net/http"
 	"strings"
-	"time"
 
 	"github.com/aunefyren/wrapperr/files"
 	"github.com/aunefyren/wrapperr/models"
@@ -31,7 +29,11 @@ func AuthMiddleware(admin bool) gin.HandlerFunc {
 			return
 		}
 
-		authorizationHeader := context.GetHeader("Authorization")
+		kind := UserSession
+		if admin {
+			kind = AdminSession
+		}
+		authorizationHeader := SessionAuthorization(context, kind)
 		if authorizationHeader == "" {
 			context.JSON(401, gin.H{"error": "Request does not contain an access token"})
 			context.Abort()
@@ -114,37 +116,9 @@ func AuthGetPayloadFromAuthorization(authorizationHeader string, config models.W
 		}
 
 		payload = *payloadTwo
-	} else if strings.EqualFold(scheme, "basic") {
-		// HTTP Basic is single-factor: accept it only when enabled and no MFA is enrolled.
-		if !config.BasicAuth || adminConfig.AdminMFASecret != "" {
-			return payload, http.StatusUnauthorized, errors.New("HTTP Basic auth is not enabled.")
-		}
-
-		rawDecodedtoken, err := base64.StdEncoding.DecodeString(credentials)
-		if err != nil {
-			return payload, http.StatusBadRequest, errors.New("Failed to decode Base64.")
-		}
-
-		username, password, found := strings.Cut(string(rawDecodedtoken), ":")
-		if !found {
-			log.Println("Failed to parse basic auth header. No ':' separator.")
-			return payload, http.StatusBadRequest, errors.New("Failed to parse basic auth header.")
-		}
-
-		err = modules.ValidateBasicAuth(username, password)
-		if err != nil {
-			log.Println("Failed to validate basic auth header. Error: " + err.Error())
-			return payload, http.StatusUnauthorized, errors.New("Failed to validate basic auth header.")
-		}
-
-		_, payloadTwo, err := modules.CreateTokenTwo(config.PrivateKey, adminConfig.AdminUsername, true, "", time.Now())
-		if err != nil {
-			log.Println("Failed to create token. Error: " + err.Error())
-			return payload, http.StatusInternalServerError, errors.New("Failed to create token.")
-		}
-
-		payload = payloadTwo
 	} else {
+		// HTTP Basic is only accepted by the admin login (ApiLogInAdmin), which
+		// trades it for a session cookie.
 		return payload, http.StatusUnauthorized, errors.New("No supported Authorization header.")
 	}
 	return

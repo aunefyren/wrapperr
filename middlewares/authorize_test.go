@@ -16,8 +16,9 @@ func basicHeader(raw string) string {
 	return "Basic " + base64.StdEncoding.EncodeToString([]byte(raw))
 }
 
-// These cases are all decided before the password is checked, so they need no
-// admin.json on disk. A correct Basic login is covered end to end.
+// Routes accept only a session JWT. HTTP Basic, even with correct credentials
+// and basic_auth on, is only accepted by the admin login (see
+// routes/admin_login_test.go), so here it is always refused.
 func TestAuthGetPayloadFromAuthorizationRejects(t *testing.T) {
 	basicOn := models.WrapperrConfig{PrivateKey: testPrivateKey, BasicAuth: true}
 	basicOff := models.WrapperrConfig{PrivateKey: testPrivateKey, BasicAuth: false}
@@ -34,11 +35,9 @@ func TestAuthGetPayloadFromAuthorizationRejects(t *testing.T) {
 		{"missing header", "", basicOn, admin, http.StatusUnauthorized},
 		{"unknown scheme", "Token abc", basicOn, admin, http.StatusUnauthorized},
 		{"Basic while basic_auth is off", basicHeader("fakeadmin:fake-pass-123"), basicOff, admin, http.StatusUnauthorized},
+		{"Basic while basic_auth is on", basicHeader("fakeadmin:fake-pass-123"), basicOn, admin, http.StatusUnauthorized},
 		{"Basic while MFA is enrolled", basicHeader("fakeadmin:fake-pass-123"), basicOn, adminMFA, http.StatusUnauthorized},
-		{"Basic without a colon", basicHeader("nocolonhere"), basicOn, admin, http.StatusBadRequest},
-		{"Basic with bad base64", "Basic !!!", basicOn, admin, http.StatusBadRequest},
-		{"lowercase basic with bad base64", "basic !!!", basicOn, admin, http.StatusBadRequest},
-		{"lowercase basic while basic_auth is off", "basic " + base64.StdEncoding.EncodeToString([]byte("fakeadmin:fake-pass-123")), basicOff, admin, http.StatusUnauthorized},
+		{"lowercase basic", "basic " + base64.StdEncoding.EncodeToString([]byte("fakeadmin:fake-pass-123")), basicOn, admin, http.StatusUnauthorized},
 		{"scheme without a separator", "Bearertoken", basicOn, admin, http.StatusUnauthorized},
 		{"empty bearer token", "Bearer ", basicOn, admin, http.StatusUnauthorized},
 	}

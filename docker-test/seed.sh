@@ -24,6 +24,13 @@ post() { # post <path> [json] [token]
 		${3:+-H "Authorization: Bearer $3"} --data "${2:-{\}}"
 }
 
+# login_token <path> <json> <cookie>: logs in and prints the session JWT from
+# the HttpOnly cookie the server sets (login bodies do not carry it).
+login_token() {
+	curl -sS -o /dev/null -D - -X POST "$WR/$1" -H 'Content-Type: application/json' --data "$2" \
+		| tr -d '\r' | sed -n "s/^[Ss]et-[Cc]ookie: $3=\([^;][^;]*\);.*/\1/p" | head -n 1
+}
+
 echo "Waiting for Wrapperr..."
 i=0
 until curl -fsS -o /dev/null -X POST "$WR/get/wrapperr-version"; do
@@ -38,8 +45,8 @@ else
 	post create/admin "$(jq -nc --arg u "$ADMIN_USER" --arg p "$ADMIN_PASS" '{admin_username:$u, admin_password:$p}')" | jq -r '.message // .error'
 fi
 
-TOKEN=$(post login/admin "$(jq -nc --arg u "$ADMIN_USER" --arg p "$ADMIN_PASS" '{admin_username:$u, admin_password:$p}')" | jq -r .data)
-[ -n "$TOKEN" ] && [ "$TOKEN" != "null" ] || { echo "Admin login failed (was the password changed? ./clean.sh resets)." >&2; exit 1; }
+TOKEN=$(login_token login/admin "$(jq -nc --arg u "$ADMIN_USER" --arg p "$ADMIN_PASS" '{admin_username:$u, admin_password:$p}')" wrapperr-admin)
+[ -n "$TOKEN" ] || { echo "Admin login failed (was the password changed? ./clean.sh resets)." >&2; exit 1; }
 
 # 2. Configuration
 CONFIG=$(post get/config '{}' "$TOKEN" | jq .data)
@@ -56,7 +63,7 @@ post set/config "$(jq -nc --argjson c "$CONFIG" --argjson t "$TEMPLATE" \
 	{data_type:"wrapperr_data", wrapperr_data: (
 		($c | {use_cache, use_logs, plex_auth, basic_auth, wrapperr_root, create_share_links, timezone,
 		       application_name, application_url, wrapped_start, wrapped_end, winter_theme,
-		       wrapped_dynamic, wrapped_dynamic_days})
+		       wrapped_dynamic, wrapped_dynamic_days, trusted_proxies})
 		+ $t.wrapperr_data
 		+ {wrapped_start:$start, wrapped_end:$end, plex_auth:$plex}
 	)}')" "$TOKEN" | jq -r '"wrapperr_data: " + (.message // .error)'

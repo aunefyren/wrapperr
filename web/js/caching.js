@@ -1,7 +1,7 @@
 function loadAdminPage() {
 
     var html = '<div class="form-group newline">';
-    html += `<button class="form-control btn" name="admin_menu_return_button" id="admin_menu_return_button" onclick="AdminPageRedirect();"><img src="${root}/assets/trash.svg" class="btn_logo"></img><p2 id="admin_menu_return_button_text">Return</p2></button>`;
+    html += `<button class="form-control btn" name="admin_menu_return_button" id="admin_menu_return_button" data-action="AdminPageRedirect"><img src="${root}/assets/trash.svg" class="btn_logo"></img><p2 id="admin_menu_return_button_text">Return</p2></button>`;
     html += '</div>';
 
     html += '<div class="form-group newline">';
@@ -35,11 +35,11 @@ function loadAdminPage() {
 			</div>
 
 			<div class="form-group newline">
-				<button class="form-control btn" name="get_user_show_stats_custom_button" id="get_user_show_stats_custom_button" onclick="toggle_hidden_form(\'caching_desc\')"><img src="${root}/assets/about.svg" class="btn_logo"></img><p2 id="get_user_show_stats_custom_button_text">Info</p2></button>
+				<button class="form-control btn" name="get_user_show_stats_custom_button" id="get_user_show_stats_custom_button" data-action="toggle_hidden_form" data-target="caching_desc"><img src="${root}/assets/about.svg" class="btn_logo"></img><p2 id="get_user_show_stats_custom_button_text">Info</p2></button>
 			</div>
 		</div>
 			
-		<form id='stats_form' class='form' onsubmit='event.preventDefault(); cache_initiate();' action="" method="post">
+		<form id='stats_form' class='form' data-submit='cache_initiate' action="" method="post">
 
             <div class='form-group newline'>
 
@@ -86,7 +86,7 @@ function cache_initiate() {
     var days = parseInt(document.getElementById('days').value);
 
     var html = `
-        <form id='stats_form' class='form' onsubmit='return false' action="" method="post">
+        <form id='stats_form' class='form' action="" method="post">
 
             <div class='form-group newline'>
                 <img id="loading_icon" src="${root}/assets/loading.gif" style="border-radius: 25px; background-color: white; padding: 1em; width: 4em; height: 4em; display: inline;">
@@ -191,7 +191,10 @@ function get_stats(days) {
     xhttp.withCredentials = true;
     xhttp.open("post", api_url + "get/cache-statistics", );
     xhttp.setRequestHeader("Content-Type", "application/json;charset=UTF-8");
-    xhttp.setRequestHeader("Authorization", cookie);
     xhttp.send(stats_data);
     return;
 }
+
+registerActions({
+    cache_initiate: function() { cache_initiate(); }
+});

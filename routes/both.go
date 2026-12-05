@@ -60,7 +60,7 @@ func ApiCreateShareLink(context *gin.Context) {
 
 	// Try to authorize bearer token from header
 	if config.PlexAuth {
-		authorizationHeader := context.GetHeader("Authorization")
+		authorizationHeader := middlewares.SessionAuthorization(context, middlewares.UserSession)
 		payload, httpStatus, err := middlewares.AuthGetPayloadFromAuthorization(authorizationHeader, config, adminConfig)
 		if err != nil {
 			log.Println("Failed to get payload from Authorization token. Error: " + err.Error())
@@ -251,7 +251,7 @@ func ApiWrapperGetStatistics(context *gin.Context) {
 	var userActive = false
 
 	// Try to authorize bearer token from header
-	authorizationHeader := context.GetHeader("Authorization")
+	authorizationHeader := middlewares.SessionAuthorization(context, middlewares.UserSession)
 	payload, _, err := middlewares.AuthGetPayloadFromAuthorization(authorizationHeader, config, adminConfig)
 
 	// If it failed and PlexAuth is enabled, respond with and error

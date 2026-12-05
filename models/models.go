@@ -163,6 +163,7 @@ type WrapperrVersion struct {
 	WinterTheme                  bool   `json:"winter_theme"`
 	BasicAuth                    bool   `json:"basic_auth"`
 	PlexPublicURL                string `json:"plex_public_url,omitempty"`
+	UserSession                  bool   `json:"user_session"`
 	Message                      string `json:"message"`
 	Error                        bool   `json:"error"`
 }

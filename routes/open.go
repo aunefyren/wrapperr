@@ -2,6 +2,7 @@ package routes
 
 import (
 	"errors"
+	"io"
 	"log"
 	"net/http"
 	"os"
@@ -69,11 +70,7 @@ func ApiGetWrapperrVersion(context *gin.Context) {
 		WrapperrRoot:                 config.WrapperrRoot,
 		BasicAuth:                    config.BasicAuth,
 		PlexPublicURL:                modules.GetPlexPublicURL(),
-	}
-
-	// Basic auth is not used while MFA is enrolled, so show the login form instead.
-	if _, mfaActive, err := files.GetAdminState(); err != nil || mfaActive {
-		versionReply.BasicAuth = false
+		UserSession:                  config.PlexAuth && middlewares.HasValidSession(context, middlewares.UserSession),
 	}
 
 	ipString := utilities.GetOriginIPString(context)
@@ -96,7 +93,9 @@ func ApiGetAdminState(context *gin.Context) {
 	ipString := utilities.GetOriginIPString(context)
 	log.Println("Retrieved Wrapperr admin state." + ipString)
 
-	context.JSON(http.StatusOK, gin.H{"message": "Retrieved Wrapperr version.", "error": false, "data": admin, "mfa": mfaBool})
+	session := admin && middlewares.HasValidSession(context, middlewares.AdminSession)
+
+	context.JSON(http.StatusOK, gin.H{"message": "Retrieved Wrapperr version.", "error": false, "data": admin, "mfa": mfaBool, "session": session})
 	return
 }
 
@@ -241,8 +240,7 @@ func ApiLogInAdmin(context *gin.Context) {
 		var password string
 		var mfaCode string
 
-		// HTTP Basic is single-factor, so it is not used while MFA is enrolled.
-		if !config.BasicAuth || mfaActive {
+		if !config.BasicAuth {
 			// Read payload from Post input
 			var admin_payload models.AdminLoginRequest
 			if err := context.ShouldBindJSON(&admin_payload); err != nil {
@@ -279,16 +277,33 @@ func ApiLogInAdmin(context *gin.Context) {
 				}
 			}
 		} else {
+			// The browser's Basic prompt supplies the username and password.
+			// ValidateBasicAuth has written the challenge when they are
+			// missing or wrong.
 			err = utilities.ValidateBasicAuth(context, adminConfig)
 			if err != nil {
-				log.Println("Validate Basic auth. Error: " + err.Error())
-				if context.IsAborted() {
-					// The Basic challenge has already been written.
+				ipString := utilities.GetOriginIPString(context)
+				log.Println("Admin Basic login failed. Error: " + err.Error() + ipString)
+				return
+			}
+
+			// Basic has no field for a one-time code, so with MFA enrolled the
+			// login form sends it in the JSON body next to the Basic header.
+			if mfaActive {
+				var admin_payload models.AdminLoginRequest
+				if err := context.ShouldBindJSON(&admin_payload); err != nil && !errors.Is(err, io.EOF) {
+					log.Println("Failed to parse request. Error: " + err.Error())
+					context.JSON(http.StatusBadRequest, gin.H{"error": "Failed to parse request."})
+					context.Abort()
 					return
 				}
-				context.JSON(http.StatusUnauthorized, gin.H{"error": "Failed to validate HTTP Basic. You might need to restart your browser."})
-				context.Abort()
-				return
+				if !totp.Validate(admin_payload.AdminMFACode, adminConfig.AdminMFASecret) {
+					ipString := utilities.GetOriginIPString(context)
+					log.Println("Admin Basic login failed. Invalid MFA token." + ipString)
+					context.JSON(http.StatusUnauthorized, gin.H{"error": "MFA code required or invalid."})
+					context.Abort()
+					return
+				}
 			}
 		}
 
@@ -303,7 +318,8 @@ func ApiLogInAdmin(context *gin.Context) {
 		ipString := utilities.GetOriginIPString(context)
 		log.Println("Created and retrieved admin login JWT Token." + ipString)
 
-		context.JSON(http.StatusOK, gin.H{"message": "Login cookie created.", "error": false, "data": token})
+		middlewares.SetSessionCookie(context, middlewares.AdminSession, token)
+		context.JSON(http.StatusOK, gin.H{"message": "Login cookie created.", "error": false})
 		return
 	}
 }
@@ -563,17 +579,32 @@ func ApiLoginPlexAuth(context *gin.Context) {
 		return
 	}
 
-	string_reply := models.StringReply{
-		Message: "Login cookie created",
-		Error:   false,
-		Data:    token,
-	}
-
 	ipString := utilities.GetOriginIPString(context)
 	log.Println("Created and retrieved Plex Auth login JWT Token." + ipString)
 
-	context.JSON(http.StatusCreated, string_reply)
+	middlewares.SetSessionCookie(context, middlewares.UserSession, token)
+	context.JSON(http.StatusCreated, gin.H{"message": "Login cookie created", "error": false})
 	return
+}
+
+// ApiLogout removes a session cookie. The body names the session to end:
+// {"session": "admin"} or {"session": "user"}. The JWT itself stays valid
+// until it expires; only the browser forgets it.
+func ApiLogout(context *gin.Context) {
+	var request struct {
+		Session string `json:"session"`
+	}
+	if err := context.ShouldBindJSON(&request); err != nil {
+		context.JSON(http.StatusBadRequest, gin.H{"error": "Failed to parse request."})
+		return
+	}
+	kind, ok := middlewares.ParseSessionKind(request.Session)
+	if !ok {
+		context.JSON(http.StatusBadRequest, gin.H{"error": "Unknown session."})
+		return
+	}
+	middlewares.ClearSessionCookie(context, kind)
+	context.JSON(http.StatusOK, gin.H{"message": "Logged out.", "error": false})
 }
 
 // ApiGetPoster serves cached poster images
@@ -650,7 +681,7 @@ func ApiDownloadPoster(context *gin.Context) {
 			return
 		}
 
-		authorizationHeader := context.GetHeader("Authorization")
+		authorizationHeader := middlewares.SessionAuthorization(context, middlewares.UserSession)
 		_, _, err = middlewares.AuthGetPayloadFromAuthorization(authorizationHeader, config, adminConfig)
 		if err != nil {
 			ipString := utilities.GetOriginIPString(context)
@@ -687,9 +718,8 @@ func ApiDownloadPoster(context *gin.Context) {
 		ThumbPath:  request.ThumbPath,
 	}
 
-	// Only fetch posters the server listed on a statistics or share link page. This
-	// binds the cached file (named after rating_key) to its image (thumb_path)
-	// and stops anonymous callers from caching arbitrary rating keys.
+	// Only fetch posters the server listed on a statistics or share link page, so
+	// anonymous callers cannot make Wrapperr download and store arbitrary images.
 	if !files.IsKnownPosterReference(posterRef) {
 		context.JSON(http.StatusNotFound, gin.H{"error": "Poster not found"})
 		return
