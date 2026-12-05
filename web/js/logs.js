@@ -98,19 +98,28 @@ function log_form(log_lines_array, limit) {
     </tr>
     `;
 
-    for(index = 0; index < log_lines_array.length; index++) {
-        var tablerow = `
-        <tr class='cacher-tr'>
-            <td class='cacher-td'>` + log_lines_array[index].date + `</td>
-            <td class='cacher-td'>` + log_lines_array[index].time + `</td>
-            <td class='cacher-td'>` + log_lines_array[index].message + `</td>
-        </tr>
-        `;
-        log_table += tablerow
+    var log_results_body = document.getElementById('log_results_body');
+    log_results_body.innerHTML = log_table
+
+    // Log lines can contain text from unauthenticated requests, so they are
+    // inserted with textContent and never parsed as HTML.
+    log_lines_array = log_lines_array || [];
+    for(var index = 0; index < log_lines_array.length; index++) {
+        var tablerow = document.createElement('tr');
+        tablerow.className = 'cacher-tr';
+
+        var cells = [log_lines_array[index].date, log_lines_array[index].time, log_lines_array[index].message];
+        for(var cell_index = 0; cell_index < cells.length; cell_index++) {
+            var cell = document.createElement('td');
+            cell.className = 'cacher-td';
+            cell.textContent = cells[cell_index];
+            tablerow.appendChild(cell);
+        }
+
+        log_results_body.appendChild(tablerow);
     }
-    
-    document.getElementById('log_results_body').innerHTML = log_table
-    document.getElementById('log_result_text').innerHTML = 'Retrieved last ' + limit + ' lines.';
+
+    document.getElementById('log_result_text').textContent = 'Retrieved last ' + limit + ' lines.';
 
     var log_results = document.getElementById("log_results");
     log_results.scrollTop = log_results.scrollHeight;

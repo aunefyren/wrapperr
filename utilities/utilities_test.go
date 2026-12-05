@@ -1,6 +1,9 @@
 package utilities
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestBuildURLValid(t *testing.T) {
 	tests := []struct {
@@ -57,6 +60,32 @@ func TestBuildURLRejectsInvalidPort(t *testing.T) {
 	for _, port := range []int{0, -1, 65536} {
 		if _, err := BuildURL(port, "tautulli.local", false, ""); err == nil {
 			t.Errorf("BuildURL accepted invalid port %d", port)
+		}
+	}
+}
+
+func TestSanitizeLogValue(t *testing.T) {
+	tests := []struct {
+		input    string
+		expected string
+	}{
+		{"plain-value", "plain-value"},
+		{"", ""},
+		{"1234-bad\r\n2026/12/04 00:00:00 forged", "1234-bad??2026/12/04 00:00:00 forged"},
+		{"tab\there\x00\x1b[31m", "tab?here??[31m"},
+		{"line\u2028sep\u2029bidi\u202e", "line?sep?bidi?"},
+		{"invalid\xffutf8", "invalid?utf8"},
+		{"<img src=x onerror=alert(1)>", "<img src=x onerror=alert(1)>"},
+		{"Æsir ünïcödé", "Æsir ünïcödé"},
+		{strings.Repeat("a", 200), strings.Repeat("a", 200)},
+		{strings.Repeat("a", 201), strings.Repeat("a", 200) + "..."},
+		{strings.Repeat("é", 300), strings.Repeat("é", 200) + "..."},
+	}
+
+	for _, test := range tests {
+		result := SanitizeLogValue(test.input)
+		if result != test.expected {
+			t.Errorf("SanitizeLogValue(%q) = %q, expected %q", test.input, result, test.expected)
 		}
 	}
 }

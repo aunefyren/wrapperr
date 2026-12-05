@@ -153,7 +153,7 @@ func TautulliGetUserId(TautulliPort int, TautulliIP string, TautulliHttps bool, 
 		}
 	}
 
-	log.Println("Could not find any user that matched the given Plex Identity: '" + PlexUser + "'.")
+	log.Println("Could not find any user that matched the given Plex Identity: '" + utilities.SanitizeLogValue(PlexUser) + "'.")
 	return userID, userName, userEmail, userFriendlyName, userActive, errors.New("Failed to find user.")
 }
 

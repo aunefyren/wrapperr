@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
+	"unicode"
 
 	"github.com/aunefyren/wrapperr/models"
 
@@ -102,6 +103,34 @@ func GetOriginIPString(context *gin.Context) (stringReply string) {
 	ip := context.ClientIP()
 	stringReply = " - Origin: " + string(ip) + " "
 	return
+}
+
+// maxLogValueLength is the number of characters SanitizeLogValue keeps.
+const maxLogValueLength = 200
+
+// SanitizeLogValue makes an untrusted value safe to write into a log line.
+// Control, format and line/paragraph separator characters (including CR and LF)
+// are replaced with '?', so the value cannot start a forged log record, and the
+// result is capped at maxLogValueLength characters.
+func SanitizeLogValue(value string) string {
+	var builder strings.Builder
+	count := 0
+
+	for _, r := range strings.ToValidUTF8(value, "?") {
+		if count == maxLogValueLength {
+			builder.WriteString("...")
+			break
+		}
+
+		if unicode.IsControl(r) || unicode.In(r, unicode.Cf, unicode.Zl, unicode.Zp) {
+			r = '?'
+		}
+
+		builder.WriteRune(r)
+		count++
+	}
+
+	return builder.String()
 }
 
 func BuildURL(port int, domain_ip string, https bool, url_base string) (string, error) {

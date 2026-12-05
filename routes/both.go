@@ -122,7 +122,7 @@ func ApiCreateShareLink(context *gin.Context) {
 	}
 
 	ipString := utilities.GetOriginIPString(context)
-	log.Println("Saved new Wrapperr share link for " + user_name + " (" + strconv.Itoa(user_id) + ")." + ipString)
+	log.Println("Saved new Wrapperr share link for " + utilities.SanitizeLogValue(user_name) + " (" + strconv.Itoa(user_id) + ")." + ipString)
 
 	context.JSON(http.StatusCreated, gin.H{"message": "Saved Wrapperr link.", "error": false, "data": strconv.Itoa(user_id) + "-" + hash_value})
 	return

@@ -458,7 +458,7 @@ func ApiGetShareLink(context *gin.Context) {
 			returnError = errors.New("This shared link has expired.")
 		}
 
-		log.Println("Failed to retrieve Wrapperr share link with hash: " + link_payload.Hash + ".")
+		log.Println("Failed to retrieve Wrapperr share link with hash: " + utilities.SanitizeLogValue(link_payload.Hash) + ".")
 
 		context.JSON(http.StatusBadRequest, returnError)
 		return
@@ -549,7 +549,7 @@ func ApiGetPoster(context *gin.Context) {
 	// sequences, so the values cannot escape the posters directory.
 	if !validServerHash.MatchString(serverHash) || !validPosterFilename.MatchString(filename) {
 		ipString := utilities.GetOriginIPString(context)
-		log.Printf("[Posters] Blocked invalid poster request: hash=%q file=%q %s", serverHash, filename, ipString)
+		log.Printf("[Posters] Blocked invalid poster request: hash=%q file=%q %s", utilities.SanitizeLogValue(serverHash), utilities.SanitizeLogValue(filename), ipString)
 		context.JSON(http.StatusBadRequest, gin.H{"error": "Invalid poster request"})
 		return
 	}
