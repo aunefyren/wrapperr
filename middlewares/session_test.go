@@ -123,3 +123,37 @@ func TestRefreshSessionCookieOnlyForCookieSessions(t *testing.T) {
 		t.Errorf("legacy cookie not re-issued as HttpOnly: %+v", cookies)
 	}
 }
+
+// Login, logout and admin creation take no session, so SameSite does not
+// protect them; they refuse cross-site browser requests themselves.
+func TestSameOriginOnly(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	router := gin.New()
+	router.POST("/api/login/plex-auth", SameOriginOnly(), func(context *gin.Context) {
+		context.Status(http.StatusOK)
+	})
+
+	cases := []struct {
+		name   string
+		header map[string]string
+		want   int
+	}{
+		{"api client without browser headers", nil, http.StatusOK},
+		{"same-origin fetch", map[string]string{"Sec-Fetch-Site": "same-origin"}, http.StatusOK},
+		{"cross-site form", map[string]string{"Sec-Fetch-Site": "cross-site"}, http.StatusForbidden},
+		{"same-site subdomain", map[string]string{"Sec-Fetch-Site": "same-site"}, http.StatusForbidden},
+		{"older browser, own origin", map[string]string{"Origin": "http://wrapperr.test"}, http.StatusOK},
+		{"older browser, foreign origin", map[string]string{"Origin": "https://evil.example"}, http.StatusForbidden},
+	}
+	for _, tc := range cases {
+		request := httptest.NewRequest(http.MethodPost, "http://wrapperr.test/api/login/plex-auth", nil)
+		for key, value := range tc.header {
+			request.Header.Set(key, value)
+		}
+		recorder := httptest.NewRecorder()
+		router.ServeHTTP(recorder, request)
+		if recorder.Code != tc.want {
+			t.Errorf("%s: got %d, want %d", tc.name, recorder.Code, tc.want)
+		}
+	}
+}

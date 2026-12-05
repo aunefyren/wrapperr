@@ -165,6 +165,8 @@ disk, so these rules come from real advisories:
   cookie directly. HTTP Basic is only accepted by the admin login, which also
   asks for the MFA code. Register `middlewares.AdminAuthRateLimit` on any new
   route that checks a password.
+- Open routes that set or clear a session, or change server state without a
+  session, get `middlewares.SameOriginOnly` (login CSRF).
 - Client IPs come from `context.ClientIP()`, which honours forwarding headers
   only from `trusted_proxies`.
 - Don't follow redirects from upstream services, and don't echo their responses to clients.

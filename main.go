@@ -173,6 +173,10 @@ func initRouter(config models.WrapperrConfig) *gin.Engine {
 		// session cannot be used to guess it).
 		limit := middlewares.AdminAuthRateLimit()
 
+		// The open routes that log in, log out or claim the server take no
+		// session, so they refuse cross-site browser requests themselves.
+		sameOrigin := middlewares.SameOriginOnly()
+
 		// Requires no auth token
 		open := api.Group("")
 		{
@@ -184,14 +188,14 @@ func initRouter(config models.WrapperrConfig) *gin.Engine {
 
 			// usage pages
 			open.POST("/get/share-link", routes.ApiGetShareLink)
-			open.POST("/login/plex-auth", routes.ApiLoginPlexAuth)
-			open.POST("/logout", routes.ApiLogout)
+			open.POST("/login/plex-auth", sameOrigin, routes.ApiLoginPlexAuth)
+			open.POST("/logout", sameOrigin, routes.ApiLogout)
 			open.GET("/get/poster/:serverHash/:filename", routes.ApiGetPoster)
 			open.POST("/download/poster", routes.ApiDownloadPoster)
 
 			// admin pages
-			open.POST("/login/admin", limit, routes.ApiLogInAdmin)
-			open.POST("/create/admin", routes.ApiCreateAdmin)
+			open.POST("/login/admin", sameOrigin, limit, routes.ApiLogInAdmin)
+			open.POST("/create/admin", sameOrigin, routes.ApiCreateAdmin)
 		}
 
 		// Can be user auth based on config

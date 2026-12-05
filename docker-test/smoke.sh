@@ -63,6 +63,12 @@ check "session cookie refused on a cross-site request" '.error != null' \
 	"$(curl -sS -X POST "$WR/get/config" -H 'Content-Type: application/json' -H 'Sec-Fetch-Site: cross-site' -b "$ADMIN_JAR" --data '{}')"
 check "session cookie refused from a foreign origin" '.error != null' \
 	"$(curl -sS -X POST "$WR/get/config" -H 'Content-Type: application/json' -H 'Origin: https://evil.test' -b "$ADMIN_JAR" --data '{}')"
+# Login, logout and admin creation refuse cross-site browser requests (login CSRF).
+check "admin login refused from another site" '.error == "Cross-site request refused."' \
+	"$(curl -sS -X POST "$WR/login/admin" -H 'Content-Type: text/plain' -H 'Sec-Fetch-Site: cross-site' \
+		--data '{"admin_username":"admin","admin_password":"Password123"}')"
+check "plex auth login refused from another site" '.error == "Cross-site request refused."' \
+	"$(curl -sS -X POST "$WR/login/plex-auth" -H 'Content-Type: text/plain' -H 'Origin: https://evil.example' --data '{"id":1,"code":"x"}')"
 check "admin session cookie not accepted as a user session" '.error != null' "$(post validate/plex-auth '{}' "$ADMIN")"
 # The JWT signing key and Tautulli API keys never leave the server.
 check "admin config hides secrets" '(.data.private_key // "") == "" and all(.data.tautulli_config[]; .tautulli_apikey == "********")' \
