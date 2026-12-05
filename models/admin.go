@@ -31,11 +31,12 @@ type AdminMFAEnrollReply struct {
 	QRCodeBase64 string `json:"qr_code_base64"`
 }
 
-// AdminMFAActivateRequest confirms an enrollment: the code is validated against the
-// supplied secret before the secret is saved.
+// AdminMFAActivateRequest confirms an enrollment: the admin password is checked
+// and the code is validated against the supplied secret before the secret is saved.
 type AdminMFAActivateRequest struct {
-	Secret       string `json:"secret"`
-	AdminMFACode string `json:"admin_mfa_code"`
+	Secret        string `json:"secret"`
+	AdminMFACode  string `json:"admin_mfa_code"`
+	AdminPassword string `json:"admin_password"`
 }
 
 // AdminMFADisableRequest disables MFA after re-authenticating with the admin password.

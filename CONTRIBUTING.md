@@ -141,7 +141,12 @@ chain in `files/config.go`.
 - Renamed, removed or restructured fields: add a migration step (see
   `migrateV3_2_0toV3_3_0`) and a test.
 - The in-memory config is guarded by a mutex: read it with `files.GetConfig()`
-  (returns a copy) and persist it with `files.SaveConfig()`. Never read or write
+  (returns a copy) and change it with `files.UpdateConfig(func(*config) error)`,
+  which applies the change under the lock. Reading a copy and writing it back
+  with `files.SaveConfig()` loses changes saved in between (it once undid the
+  private key rotation). The other stores work the same way:
+  `files.UpdateUsers`, `files.UpdateAdminConfig`, and `files.GetCacheSnapshot` /
+  `files.SaveCacheSnapshot` for the cache. Never read or write
   `config.json` directly.
 - Development-only settings (such as the Plex endpoint override) must not be
   stored in `config.json` or settable through the admin API.

@@ -6,94 +6,105 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"sync"
 
 	"github.com/aunefyren/wrapperr/models"
 )
 
 var admin_config_path, _ = filepath.Abs("./config/admin.json")
 
+// adminMutex guards admin.json. It is read on every authenticated request, so
+// writes must never leave a half-written file, and two changes (a password
+// update and an MFA change, say) must not overwrite each other.
+var adminMutex sync.Mutex
+
+// ErrAdminAlreadyConfigured is returned by ClaimAdmin when an admin exists.
+var ErrAdminAlreadyConfigured = errors.New("Admin already configured.")
+
 // Check if the config file has been configured for usage
 func GetAdminState() (bool, bool, error) {
-	// Retrieve config object from function
-	admin_config, err := GetAdminConfig()
+	adminConfig, err := GetAdminConfig()
 	if err != nil {
 		log.Println("Admin config state retrieval threw error.")
 		return false, false, err
 	}
-
-	mfaActive := false
-	if admin_config.AdminMFASecret != "" {
-		mfaActive = true
-	}
-
-	// Check if certain parameters are set. These are essential parameters the user must configure for basic functionality.
-	if admin_config.AdminUsername != "" && admin_config.AdminPassword != "" {
-		return true, mfaActive, nil
-	} else {
-		return false, mfaActive, nil
-	}
+	return adminConfigured(adminConfig), adminConfig.AdminMFASecret != "", nil
 }
 
-// Saves the given admin config struct as admin.json
-func SaveAdminConfig(config models.AdminConfig) (err error) {
-	err = nil
+// adminConfigured reports whether the server has been claimed by an admin.
+func adminConfigured(adminConfig models.AdminConfig) bool {
+	return adminConfig.AdminUsername != "" && adminConfig.AdminPassword != ""
+}
 
+// Saves the given admin config struct as admin.json, replacing what is there.
+// Use UpdateAdminConfig to change the stored admin.
+func SaveAdminConfig(config models.AdminConfig) error {
+	adminMutex.Lock()
+	defer adminMutex.Unlock()
+	return writeAdminLocked(config)
+}
+
+// Read the config file and return the file as an object. admin.json is
+// created when it does not exist.
+func GetAdminConfig() (models.AdminConfig, error) {
+	adminMutex.Lock()
+	defer adminMutex.Unlock()
+	return readAdminLocked()
+}
+
+// UpdateAdminConfig applies update to the stored admin config and saves the
+// result, holding the lock throughout. If update returns an error nothing is
+// saved and the error is returned.
+func UpdateAdminConfig(update func(config *models.AdminConfig) error) error {
+	adminMutex.Lock()
+	defer adminMutex.Unlock()
+
+	adminConfig, err := readAdminLocked()
+	if err != nil {
+		return err
+	}
+	if err := update(&adminConfig); err != nil {
+		return err
+	}
+	return writeAdminLocked(adminConfig)
+}
+
+// ClaimAdmin saves the first admin account. It returns
+// ErrAdminAlreadyConfigured if an admin exists, so two parallel first-run
+// requests cannot both create one.
+func ClaimAdmin(config models.AdminConfig) error {
+	return UpdateAdminConfig(func(current *models.AdminConfig) error {
+		if adminConfigured(*current) {
+			return ErrAdminAlreadyConfigured
+		}
+		*current = config
+		return nil
+	})
+}
+
+func writeAdminLocked(config models.AdminConfig) error {
 	file, err := json.MarshalIndent(config, "", "    ")
 	if err != nil {
 		return err
 	}
-
-	err = os.WriteFile(admin_config_path, file, 0644)
-	if err != nil {
-		return err
-	}
-
-	return
+	return writeFileAtomic(admin_config_path, file)
 }
 
-// Read the config file and return the file as an object
-func GetAdminConfig() (adminConfig models.AdminConfig, err error) {
-	adminConfig = models.AdminConfig{}
-	err = nil
+func readAdminLocked() (models.AdminConfig, error) {
+	adminConfig := models.AdminConfig{}
 
-	// Create admin.json if it doesn't exist
-	if _, err := os.Stat(admin_config_path); errors.Is(err, os.ErrNotExist) {
-		log.Println("Admin config file does not exist. Creating.")
-
-		err := CreateAdminConfigFile()
-		if err != nil {
-			return adminConfig, err
-		}
-	}
-
-	// Load config file for alterations, information
 	file, err := os.ReadFile(admin_config_path)
-	if err != nil {
+	if errors.Is(err, os.ErrNotExist) {
+		log.Println("Admin config file does not exist. Creating.")
+		return adminConfig, writeAdminLocked(adminConfig)
+	} else if err != nil {
 		log.Println("Admin config opening threw error. Error: " + err.Error())
 		return adminConfig, err
 	}
 
-	admin_config := models.AdminConfig{}
-
-	err = json.Unmarshal(file, &admin_config)
-	if err != nil {
+	if err := json.Unmarshal(file, &adminConfig); err != nil {
 		log.Println("Admin config parsing threw error. Error: " + err.Error())
-		return adminConfig, err
+		return models.AdminConfig{}, err
 	}
-
-	return admin_config, nil
-}
-
-// Creates empty admin.json
-func CreateAdminConfigFile() (err error) {
-	err = nil
-
-	var admin_config models.AdminConfig
-
-	err = SaveAdminConfig(admin_config)
-	if err != nil {
-		return err
-	}
-
-	return
+	return adminConfig, nil
 }

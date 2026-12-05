@@ -3,18 +3,22 @@ package files
 import (
 	"encoding/json"
 	"errors"
-	"io/ioutil"
 	"log"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/aunefyren/wrapperr/models"
 )
 
 var link_path, _ = filepath.Abs("./config/links")
+
+// linkMutex guards the link files, so a link being read (and marked expired)
+// is never half-written, and housekeeping does not race a save.
+var linkMutex sync.Mutex
 
 // Build the on-disk path for a link file. Link file names are always either a
 // user ID or a UUID, so anything able to express a directory traversal is
@@ -42,6 +46,8 @@ func buildLinkPath(fileName string) (string, error) {
 
 // Save new link object to the correct path
 func SaveLink(link_object *models.WrapperrShareLink, plexAuth bool) error {
+	linkMutex.Lock()
+	defer linkMutex.Unlock()
 
 	// Check if the link folder exists
 	err := CheckLinkDir()
@@ -66,12 +72,7 @@ func SaveLink(link_object *models.WrapperrShareLink, plexAuth bool) error {
 		return err
 	}
 
-	err = ioutil.WriteFile(link_object_path, file, 0644)
-	if err != nil {
-		return err
-	}
-
-	return nil
+	return writeFileAtomic(link_object_path, file)
 }
 
 // Create the directory in which links are stored
@@ -102,6 +103,9 @@ func CheckLinkDir() error {
 }
 
 func DeleteLink(fileName string) error {
+	linkMutex.Lock()
+	defer linkMutex.Unlock()
+
 	linkpath, err := buildLinkPath(fileName)
 	if err != nil {
 		log.Println("Failed to create path. Error: " + err.Error())
@@ -117,6 +121,9 @@ func DeleteLink(fileName string) error {
 
 // Read
 func GetLink(fileName string) (*models.WrapperrShareLink, error) {
+	linkMutex.Lock()
+	defer linkMutex.Unlock()
+
 	// Check if the link folder exists
 	err := CheckLinkDir()
 	if err != nil {
@@ -136,7 +143,7 @@ func GetLink(fileName string) (*models.WrapperrShareLink, error) {
 		return nil, errors.New("Invalid share link.")
 	}
 
-	file, err := ioutil.ReadFile(share_link_path)
+	file, err := os.ReadFile(share_link_path)
 	if err != nil {
 		return nil, err
 	}
@@ -158,7 +165,7 @@ func CleanOldShareableLinks() {
 		return
 	}
 
-	items, _ := ioutil.ReadDir(link_path)
+	items, _ := os.ReadDir(link_path)
 
 	for _, item := range items {
 		if item.IsDir() {

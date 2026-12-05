@@ -170,11 +170,18 @@ func ApiCreateAdmin(context *gin.Context) {
 			context.Abort()
 			return
 		}
-		admin_payload.AdminPassword = hash
-
-		// Save new admin config
-		err = files.SaveAdminConfig(admin_payload)
-		if err != nil {
+		// Save new admin config. ClaimAdmin checks again under its lock, so
+		// two parallel requests cannot both claim the server.
+		err = files.ClaimAdmin(models.AdminConfig{
+			AdminUsername: admin_payload.AdminUsername,
+			AdminPassword: hash,
+		})
+		if errors.Is(err, files.ErrAdminAlreadyConfigured) {
+			log.Println("Admin creation failed. Admin already configured.")
+			context.JSON(http.StatusBadRequest, gin.H{"error": "Admin already configured."})
+			context.Abort()
+			return
+		} else if err != nil {
 			log.Println("Admin creation failed. Could not save configuration. Error: " + err.Error())
 			context.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to save new admin."})
 			context.Abort()

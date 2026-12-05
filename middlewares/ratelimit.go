@@ -76,12 +76,12 @@ func (limiter *authLimiter) reset(ip string) {
 	delete(limiter.failures, ip)
 }
 
-// AdminAuthRateLimit limits failed admin logins per client. Register it on the
-// admin login route, the only route that checks a password (HTTP Basic
-// included: other routes accept only the session). A 401 response counts as a
-// failure, except a bare Basic challenge sent before any credentials. Once the
-// limit is hit, further attempts get 429 until the window ends. A successful
-// login clears the count.
+// AdminAuthRateLimit limits failed admin password checks per client. Register
+// it on every route that checks the admin password: the login (HTTP Basic
+// included) and the admin routes that ask for the password again. A 401
+// response counts as a failure, except a bare Basic challenge sent before any
+// credentials. Once the limit is hit, further attempts get 429 until the
+// window ends. A successful request clears the count.
 //
 // The client is ClientIP(). The router trusts X-Forwarded-For only from the
 // proxies in the trusted_proxies setting (none by default), so a caller cannot

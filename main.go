@@ -168,8 +168,9 @@ func initRouter(config models.WrapperrConfig) *gin.Engine {
 	// API endpoint
 	api := router.Group(root + "/api")
 	{
-		// Failed admin logins are limited per client. The login is the only
-		// route that checks a password; the rest take the session cookie.
+		// Failed password checks are limited per client: the admin login, and
+		// the admin routes that ask for the password again (so a stolen
+		// session cannot be used to guess it).
 		limit := middlewares.AdminAuthRateLimit()
 
 		// Requires no auth token
@@ -216,10 +217,10 @@ func initRouter(config models.WrapperrConfig) *gin.Engine {
 			admin.POST("/get/tautulli-connection", routes.ApiGetTautulliConncection)
 			admin.POST("/get/config", routes.ApiGetConfig)
 			admin.POST("/set/config", routes.ApiSetConfig)
-			admin.POST("/update/admin", routes.ApiUpdateAdmin)
+			admin.POST("/update/admin", limit, routes.ApiUpdateAdmin)
 			admin.POST("/mfa/enroll", routes.ApiEnrollMFA)
-			admin.POST("/mfa/activate", routes.ApiActivateMFA)
-			admin.POST("/mfa/disable", routes.ApiDisableMFA)
+			admin.POST("/mfa/activate", limit, routes.ApiActivateMFA)
+			admin.POST("/mfa/disable", limit, routes.ApiDisableMFA)
 			admin.POST("/get/log", routes.ApiGetLog)
 			admin.POST("/get/timezones", routes.ApiGetTimezones)
 			admin.POST("/get/cache-statistics", routes.ApiWrapperCacheStatistics)

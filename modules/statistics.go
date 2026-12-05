@@ -29,12 +29,14 @@ func GetWrapperStatistics(user_name string, user_friendlyname string, user_id in
 
 	// Create empty array object for each day in Wrapped period. If cache is enabled, call GetCache() and replace the empty object.
 	wrapperr_data := []models.WrapperrDay{}
+	var cacheSnapshot files.CacheSnapshot
 	if config.UseCache {
-		wrapperr_data, err = files.GetCache()
+		cacheSnapshot, err = files.GetCacheSnapshot()
 		if err != nil {
 			log.Println("Failed to load cache file. Error: " + err.Error())
 			return wrapperrReply, cachingComplete, errors.New("Failed to load cache file.")
 		}
+		wrapperr_data = cacheSnapshot.Days
 	}
 
 	log.Println("Cache stage completed for " + user_name + ".")
@@ -54,12 +56,17 @@ func GetWrapperStatistics(user_name string, user_friendlyname string, user_id in
 
 	log.Println("Tautulli refresh/download stage completed.")
 
-	// If cache is enabled, send the object to SaveCache() for later use.
+	// If cache is enabled, save the data for later use. The save is dropped
+	// when the cache was cleared while this request ran, so data from before
+	// the clear (such as plays of a user ignored since) is not written back.
 	if config.UseCache {
-		err = files.SaveCache(&wrapperr_data)
+		saved, err := files.SaveCacheSnapshot(cacheSnapshot, wrapperr_data)
 		if err != nil {
 			log.Println("Failed to save new cache file for " + user_name + " (" + strconv.Itoa(user_id) + "). Error: " + err.Error())
 			return wrapperrReply, cachingComplete, errors.New("Failed to save new cache file for " + user_name + " (" + strconv.Itoa(user_id) + ").")
+		}
+		if !saved {
+			log.Println("Cache was cleared during the request for " + user_name + " (" + strconv.Itoa(user_id) + "). Not saving its data.")
 		}
 	}
 

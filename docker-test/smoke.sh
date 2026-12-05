@@ -113,6 +113,20 @@ check "kari has show stats" '.user.user_shows.data.shows_duration[0] != null' "$
 check "kari has a show buddy" '.user.user_shows.data.show_buddy.error == false' "$STATS"
 check "year stats present" '.year_stats.year_shows.error == false and .year_stats.year_users.error == false' "$STATS"
 
+# Every statistics request syncs users.json and records the visit. Parallel
+# requests used to read each other's half-written file and fail with 500.
+if [ "$PLEX_AUTH" = "true" ]; then STATS_BODY='{}'; else STATS_BODY='{"plex_identity":"kari"}'; fi
+for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
+	case "$USER_AUTH" in
+		jar:*) curl -s -o /dev/null -w '%{http_code}\n' -X POST "$WR/get/statistics" -H 'Content-Type: application/json' -b "${USER_AUTH#jar:}" --data "$STATS_BODY" >"$TMP/parallel.$i" & ;;
+		*) curl -s -o /dev/null -w '%{http_code}\n' -X POST "$WR/get/statistics" -H 'Content-Type: application/json' --data "$STATS_BODY" >"$TMP/parallel.$i" & ;;
+	esac
+done
+wait
+PARALLEL_FAILED=$(cat "$TMP"/parallel.* | grep -vc '^200$')
+[ "$PARALLEL_FAILED" -eq 0 ] && pass "12 parallel statistics requests succeed" \
+	|| fail "12 parallel statistics requests succeed" "$PARALLEL_FAILED failed: $(cat "$TMP"/parallel.* | tr '\n' ' ')"
+
 HASH=$(printf '%s' "$LINK" | jq -r .data)
 check "share link created" '.data | type == "string" and length > 10' "$LINK"
 check "share link opens" '.content.data.user.name == "kari"' "$(post get/share-link "{\"hash\":\"$HASH\"}")"

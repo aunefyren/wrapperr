@@ -284,26 +284,19 @@ func GetPrivateKey() (string, error) {
 	}
 }
 
-// update private key to random string
+// UpdatePrivateKey replaces the JWT signing key, which ends every session. The
+// key is changed inside UpdateConfig: a config save running at the same time
+// cannot write the old key back and so keep the old sessions valid.
 func UpdatePrivateKey() (string, error) {
-
-	// Retrieve config object from function
-	config, err := GetConfig()
+	newKey := uuid.New().String()
+	_, err := UpdateConfig(func(config *models.WrapperrConfig) error {
+		config.PrivateKey = newKey
+		return nil
+	})
 	if err != nil {
 		return "", err
 	}
-
-	// Get variable from env file
-	config.PrivateKey = uuid.New().String()
-
-	// Save new config
-	err = SaveConfig(config)
-	if err != nil {
-		return "", err
-	}
-
-	// Return empty error
-	return config.PrivateKey, nil
+	return newKey, nil
 }
 
 // Saves the given config struct as config.json and refreshes the in-memory copy.
@@ -330,43 +323,14 @@ func saveConfigLocked(config models.WrapperrConfig) error {
 	return nil
 }
 
-// writeConfigToDisk atomically writes the config to config.json by writing to a
-// temporary file in the same directory and renaming it into place. os.Rename is
-// atomic on a single filesystem, so a reader either sees the old file or the new
-// file in full — never a truncated one.
+// writeConfigToDisk atomically writes the config to config.json (see
+// writeFileAtomic), so a reader never sees a truncated file.
 func writeConfigToDisk(config models.WrapperrConfig) error {
 	file, err := json.MarshalIndent(config, "", "	")
 	if err != nil {
 		return err
 	}
-
-	dir := filepath.Dir(config_path)
-	tmp, err := os.CreateTemp(dir, "config-*.json.tmp")
-	if err != nil {
-		return err
-	}
-	tmpName := tmp.Name()
-
-	// Clean up the temp file if we fail before the rename succeeds.
-	defer func() {
-		if _, statErr := os.Stat(tmpName); statErr == nil {
-			os.Remove(tmpName)
-		}
-	}()
-
-	if _, err := tmp.Write(file); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Sync(); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-
-	return os.Rename(tmpName, config_path)
+	return writeFileAtomic(config_path, file)
 }
 
 // deepCopyConfig returns an independent copy of the config so callers can mutate
@@ -436,6 +400,9 @@ func CreateConfigFile() error {
 // Read the config and return it as an object. The config is loaded from disk
 // once and cached in memory; subsequent calls return an independent deep copy
 // of the cached config so callers can mutate it freely.
+//
+// To change the config, use UpdateConfig. Reading with GetConfig and writing
+// back with SaveConfig loses any change made in between by another request.
 func GetConfig() (models.WrapperrConfig, error) {
 	configMutex.RLock()
 	if configCache != nil {
@@ -448,27 +415,62 @@ func GetConfig() (models.WrapperrConfig, error) {
 	configMutex.Lock()
 	defer configMutex.Unlock()
 
-	// Another goroutine may have loaded the cache while we waited for the lock.
-	if configCache == nil {
-		loaded, err := loadConfigFromDisk()
-		if err != nil {
-			return models.WrapperrConfig{}, err
-		}
+	if err := ensureConfigLoadedLocked(); err != nil {
+		return models.WrapperrConfig{}, err
+	}
+	return deepCopyConfig(*configCache)
+}
 
-		// Persist the migrated/normalized form once. This runs under the write
-		// lock and only on first load, so there is no concurrency risk.
-		if err := writeConfigToDisk(loaded); err != nil {
-			return models.WrapperrConfig{}, err
-		}
+// UpdateConfig applies update to the current config and saves the result, all
+// under the write lock, so concurrent updates cannot overwrite each other. If
+// update returns an error nothing is saved and the error is returned. It
+// returns a copy of the saved config.
+func UpdateConfig(update func(config *models.WrapperrConfig) error) (models.WrapperrConfig, error) {
+	configMutex.Lock()
+	defer configMutex.Unlock()
 
-		cached, err := deepCopyConfig(loaded)
-		if err != nil {
-			return models.WrapperrConfig{}, err
-		}
-		configCache = &cached
+	if err := ensureConfigLoadedLocked(); err != nil {
+		return models.WrapperrConfig{}, err
 	}
 
-	return deepCopyConfig(*configCache)
+	working, err := deepCopyConfig(*configCache)
+	if err != nil {
+		return models.WrapperrConfig{}, err
+	}
+	if err := update(&working); err != nil {
+		return models.WrapperrConfig{}, err
+	}
+	if err := saveConfigLocked(working); err != nil {
+		return models.WrapperrConfig{}, err
+	}
+	return deepCopyConfig(working)
+}
+
+// ensureConfigLoadedLocked loads config.json into the cache if it is empty.
+// The caller must hold the write lock.
+func ensureConfigLoadedLocked() error {
+	// Another goroutine may have loaded the cache while we waited for the lock.
+	if configCache != nil {
+		return nil
+	}
+
+	loaded, err := loadConfigFromDisk()
+	if err != nil {
+		return err
+	}
+
+	// Persist the migrated/normalized form once. This runs under the write
+	// lock and only on first load, so there is no concurrency risk.
+	if err := writeConfigToDisk(loaded); err != nil {
+		return err
+	}
+
+	cached, err := deepCopyConfig(loaded)
+	if err != nil {
+		return err
+	}
+	configCache = &cached
+	return nil
 }
 
 // loadConfigFromDisk reads config.json, runs migrations, fills in missing values
