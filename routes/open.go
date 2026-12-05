@@ -475,6 +475,11 @@ func ApiGetShareLink(context *gin.Context) {
 		ipString := utilities.GetOriginIPString(context)
 		log.Println("Retrieved Wrapperr share link made by User ID/with hash: " + fileName + "." + ipString)
 
+		// Let the link's viewers fetch posters that are no longer cached.
+		if config.WrapperrCustomize.EnablePosters {
+			files.RegisterSharedPosterReferences(share_link_object.Content.Data)
+		}
+
 		context.JSON(http.StatusCreated, share_link_object)
 		return
 	} else {
@@ -676,13 +681,23 @@ func ApiDownloadPoster(context *gin.Context) {
 		return
 	}
 
-	// Queue the download through the bounded background worker pool (deduplicated,
-	// concurrency-limited) rather than spawning an unbounded goroutine per request.
-	files.EnqueuePoster(*matchedConfig, files.PosterReference{
+	posterRef := files.PosterReference{
 		ServerHash: request.ServerHash,
 		RatingKey:  request.RatingKey,
 		ThumbPath:  request.ThumbPath,
-	}, config.WrapperrCustomize.PosterCacheMaxAgeDays)
+	}
+
+	// Only fetch posters the server listed on a statistics or share link page. This
+	// binds the cached file (named after rating_key) to its image (thumb_path)
+	// and stops anonymous callers from caching arbitrary rating keys.
+	if !files.IsKnownPosterReference(posterRef) {
+		context.JSON(http.StatusNotFound, gin.H{"error": "Poster not found"})
+		return
+	}
+
+	// Queue the download through the bounded background worker pool (deduplicated,
+	// concurrency-limited) rather than spawning an unbounded goroutine per request.
+	files.EnqueuePoster(*matchedConfig, posterRef, config.WrapperrCustomize.PosterCacheMaxAgeDays)
 
 	// Return success immediately (download happens in background)
 	context.JSON(http.StatusAccepted, gin.H{"message": "Poster download queued"})

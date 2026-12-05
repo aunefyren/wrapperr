@@ -11,8 +11,11 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"sort"
+	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/aunefyren/wrapperr/models"
@@ -207,7 +210,10 @@ func addPosterRef(posterMap map[string]PosterReference, hash string, ratingKey i
 	if thumb == "" || ratingKey == 0 || hash == "" {
 		return
 	}
-	key := fmt.Sprintf("%s_%d", hash, ratingKey)
+	// The thumb path is part of the key: the same rating key can appear with
+	// different thumbs (a show in the top lists and as the longest episode), and
+	// the download endpoint only accepts exact references that were registered.
+	key := fmt.Sprintf("%s_%d_%s", hash, ratingKey, thumb)
 	posterMap[key] = PosterReference{
 		ServerHash: hash,
 		RatingKey:  ratingKey,
@@ -228,6 +234,9 @@ func CleanExpiredPosters(maxAgeDays int) error {
 	if maxAgeDays <= 0 {
 		return nil
 	}
+
+	posterCacheLimitMu.Lock()
+	defer posterCacheLimitMu.Unlock()
 
 	ageThreshold := time.Now().AddDate(0, 0, -maxAgeDays)
 	removedCount := 0
@@ -296,6 +305,175 @@ type PosterReference struct {
 	ThumbPath  string
 }
 
+// The on-demand download endpoint is open to anonymous callers (share-link
+// viewers have no session), and the cached file is named after the rating key
+// while its image comes from the thumb path. To stop callers from choosing
+// either freely, the endpoint only accepts references the server itself built
+// from Tautulli data for a statistics page, plus the self-consistent references
+// of a share link being viewed. Those are the only references the web client
+// ever sends back.
+//
+// Share link data comes from whoever created the link, so its references are
+// kept in a separate, smaller set: flooding it cannot push out the references
+// registered for statistics pages.
+var (
+	knownPosterRefs  = newPosterRefSet(100000)
+	sharedPosterRefs = newPosterRefSet(5000)
+)
+
+// posterRefSet is a bounded set of poster references. When the current
+// generation is full it becomes the previous one and a new generation starts,
+// so recently registered references stay known while old ones age out.
+type posterRefSet struct {
+	mu       sync.RWMutex
+	limit    int
+	current  map[PosterReference]struct{}
+	previous map[PosterReference]struct{}
+}
+
+func newPosterRefSet(limit int) *posterRefSet {
+	return &posterRefSet{limit: limit, current: make(map[PosterReference]struct{})}
+}
+
+func (set *posterRefSet) add(ref PosterReference) {
+	set.mu.Lock()
+	defer set.mu.Unlock()
+	if _, ok := set.current[ref]; ok {
+		return
+	}
+	if len(set.current) >= set.limit {
+		set.previous = set.current
+		set.current = make(map[PosterReference]struct{})
+	}
+	set.current[ref] = struct{}{}
+}
+
+func (set *posterRefSet) has(ref PosterReference) bool {
+	set.mu.RLock()
+	defer set.mu.RUnlock()
+	if _, ok := set.current[ref]; ok {
+		return true
+	}
+	_, ok := set.previous[ref]
+	return ok
+}
+
+// registerPosterReference records a server-produced poster reference so the
+// download endpoint may fetch it later.
+func registerPosterReference(ref PosterReference) {
+	knownPosterRefs.add(ref)
+}
+
+// thumbMetadataID returns the metadata ID from a thumb path of the form
+// /library/metadata/<id>/thumb or /library/metadata/<id>/thumb/<timestamp>.
+func thumbMetadataID(thumbPath string) (int, bool) {
+	rest, found := strings.CutPrefix(thumbPath, "/library/metadata/")
+	if !found {
+		return 0, false
+	}
+	parts := strings.Split(rest, "/")
+	if len(parts) < 2 || len(parts) > 3 || parts[1] != "thumb" {
+		return 0, false
+	}
+	id, err := strconv.Atoi(parts[0])
+	if err != nil || id <= 0 {
+		return 0, false
+	}
+	return id, true
+}
+
+// RegisterSharedPosterReferences allows the download endpoint to fetch the
+// posters of a share link being viewed, so they still load after a restart.
+// Share link statistics are supplied by whoever created the link, so only
+// references whose thumb belongs to the same rating key are accepted: they can
+// only ever cache a title's own poster under its own rating key.
+func RegisterSharedPosterReferences(reply models.WrapperrStatisticsReply) {
+	refs := ExtractUserPosterReferences(reply)
+	refs = append(refs, ExtractYearPosterReferences(reply)...)
+	for _, ref := range refs {
+		if id, ok := thumbMetadataID(ref.ThumbPath); ok && id == ref.RatingKey {
+			sharedPosterRefs.add(ref)
+		}
+	}
+}
+
+// IsKnownPosterReference reports whether the exact server hash, rating key and
+// thumb path combination was registered for a statistics page or share link.
+func IsKnownPosterReference(ref PosterReference) bool {
+	return knownPosterRefs.has(ref) || sharedPosterRefs.has(ref)
+}
+
+// Limits on the poster cache. The cache is checked every
+// posterCacheCheckInterval downloads, and when it is past either limit the
+// oldest posters are removed until it is back under both.
+const (
+	posterCacheMaxFiles = 5000
+	posterCacheMaxBytes = 500 << 20 // 500 MiB
+
+	posterCacheCheckInterval = 20
+)
+
+var (
+	posterCacheLimitMu        sync.Mutex
+	posterDownloadsSinceCheck atomic.Int64
+)
+
+// enforcePosterCacheLimit removes the oldest cached posters (by modification
+// time) until the cache holds at most maxFiles posters and maxBytes bytes.
+func enforcePosterCacheLimit(maxFiles int, maxBytes int64) error {
+	posterCacheLimitMu.Lock()
+	defer posterCacheLimitMu.Unlock()
+
+	type cachedPoster struct {
+		path    string
+		size    int64
+		modTime time.Time
+	}
+
+	var posters []cachedPoster
+	var totalBytes int64
+
+	err := filepath.Walk(posters_base_path, func(path string, info os.FileInfo, err error) error {
+		if err != nil {
+			if os.IsNotExist(err) {
+				return nil
+			}
+			return err
+		}
+		if !info.IsDir() && strings.HasSuffix(info.Name(), ".jpg") {
+			posters = append(posters, cachedPoster{path: path, size: info.Size(), modTime: info.ModTime()})
+			totalBytes += info.Size()
+		}
+		return nil
+	})
+	if err != nil {
+		return fmt.Errorf("failed to scan poster cache: %w", err)
+	}
+
+	if len(posters) <= maxFiles && totalBytes <= maxBytes {
+		return nil
+	}
+
+	sort.Slice(posters, func(i, j int) bool {
+		return posters[i].modTime.Before(posters[j].modTime)
+	})
+
+	removedCount := 0
+	for _, poster := range posters {
+		if len(posters)-removedCount <= maxFiles && totalBytes <= maxBytes {
+			break
+		}
+		if err := os.Remove(poster.path); err != nil && !os.IsNotExist(err) {
+			return fmt.Errorf("failed to evict poster: %w", err)
+		}
+		totalBytes -= poster.size
+		removedCount++
+	}
+
+	log.Printf("[Posters] Cache limit reached: evicted %d oldest posters", removedCount)
+	return nil
+}
+
 // ExtractUserPosterReferences extracts all unique poster references from the
 // user-specific portion of the statistics (top lists + special cards).
 func ExtractUserPosterReferences(reply models.WrapperrStatisticsReply) []PosterReference {
@@ -347,6 +525,9 @@ func posterMapToSlice(posterMap map[string]PosterReference) []PosterReference {
 // ClearPosterCache removes all cached posters by deleting the entire posters directory
 func ClearPosterCache() error {
 	log.Println("[Posters] Starting poster cache clearing...")
+
+	posterCacheLimitMu.Lock()
+	defer posterCacheLimitMu.Unlock()
 
 	// Check if directory exists
 	if _, err := os.Stat(posters_base_path); os.IsNotExist(err) {
@@ -412,6 +593,12 @@ func posterQueueWorker() {
 			if _, err := DownloadPoster(job.config, job.ref.ThumbPath, job.ref.RatingKey); err != nil {
 				log.Printf("[Posters] Failed to download poster for rating_key %d: %v", job.ref.RatingKey, err)
 			} else {
+				// Walking the cache is not free, so only check it every few downloads.
+				if posterDownloadsSinceCheck.Add(1)%posterCacheCheckInterval == 1 {
+					if err := enforcePosterCacheLimit(posterCacheMaxFiles, posterCacheMaxBytes); err != nil {
+						log.Printf("[Posters] Failed to enforce poster cache limit: %v", err)
+					}
+				}
 				// Light rate limiting between actual downloads to avoid hammering Tautulli.
 				time.Sleep(100 * time.Millisecond)
 			}
@@ -473,6 +660,7 @@ func EnqueuePosters(posterRefs []PosterReference, tautulliConfigs []models.Tautu
 			log.Printf("[Posters] Warning: Could not find Tautulli config for hash %s", ref.ServerHash)
 			continue
 		}
+		registerPosterReference(ref)
 		EnqueuePoster(config, ref, maxAgeDays)
 	}
 }

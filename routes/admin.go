@@ -527,6 +527,14 @@ func ApiGetUserStatistics(context *gin.Context) {
 		return
 	}
 
+	// Queue the posters this page shows, as the user's own statistics page does,
+	// so the download endpoint also accepts them.
+	if config.WrapperrCustomize.EnablePosters {
+		posterRefs := files.ExtractUserPosterReferences(wrapperrReply)
+		posterRefs = append(posterRefs, files.ExtractYearPosterReferences(wrapperrReply)...)
+		files.EnqueuePosters(posterRefs, config.TautulliConfig, config.WrapperrCustomize.PosterCacheMaxAgeDays)
+	}
+
 	ipString := utilities.GetOriginIPString(context)
 	log.Println("Admin retrieved statistics for user: " + user.User + " (" + strconv.Itoa(user.UserID) + ")." + ipString)
 
