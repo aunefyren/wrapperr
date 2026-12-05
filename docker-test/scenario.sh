@@ -28,9 +28,15 @@ printf '%s' "$INFO" | jq -e --arg k "$KEY" '[.scenarios[].Key] | index($k) != nu
 	|| { echo "Unknown scenario '$KEY'. Run ./scenario.sh to list them." >&2; exit 2; }
 
 post() { curl -sS -X POST "$WR/$1" -H 'Content-Type: application/json' ${3:+-H "Authorization: Bearer $3"} --data "$2"; }
+# login_token <path> <json> <cookie>: logs in and prints the session JWT from
+# the HttpOnly cookie the server sets (login bodies do not carry it).
+login_token() {
+	curl -sS -o /dev/null -D - -X POST "$WR/$1" -H 'Content-Type: application/json' --data "$2" \
+		| tr -d '\r' | sed -n "s/^[Ss]et-[Cc]ookie: $3=\([^;][^;]*\);.*/\1/p" | head -n 1
+}
 
-TOKEN=$(post login/admin '{"admin_username":"admin","admin_password":"Password123"}' | jq -r .data)
-[ "$TOKEN" != "null" ] || { echo "Admin login failed; run ./seed.sh first." >&2; exit 1; }
+TOKEN=$(login_token login/admin '{"admin_username":"admin","admin_password":"Password123"}' wrapperr-admin)
+[ -n "$TOKEN" ] || { echo "Admin login failed; run ./seed.sh first." >&2; exit 1; }
 
 CONFIG=$(post get/config '{}' "$TOKEN" | jq .data)
 post set/config "$(jq -nc --argjson c "$CONFIG" --arg k "$KEY" \

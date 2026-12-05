@@ -13,7 +13,7 @@ function get_functions() {
                 document.getElementById("search_wrapped_button").style.opacity = '1';
                 document.getElementById("plex_signout_button").disabled = false;
                 document.getElementById("plex_signout_button").style.opacity = '1';
-                document.getElementById('results_error').innerHTML = result.error;
+                document.getElementById('results_error').textContent = result.error;
             } else {
                 functions = result.data.wrapperr_customize;
                 functions.plex_auth = result.data.plex_auth

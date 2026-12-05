@@ -199,24 +199,38 @@ func PrintASCII() {
 	fmt.Println(``)
 }
 
-func ValidateBasicAuth(context *gin.Context, adminConfig models.AdminConfig) (err error) {
-	err = nil
+// AuthFailedKey marks a request whose credentials were checked and rejected.
+// The login rate limit counts such a request even though the reply carries a
+// Basic challenge (a bare challenge, sent before any credentials, is not
+// counted).
+const AuthFailedKey = "wrapperr_auth_failed"
 
+// challengeBasicAuth answers 401 with a Basic challenge, so the browser shows
+// its login prompt. It is only sent from the admin login route, so browsers
+// keep the credentials for /api/login/ and not for the rest of the API.
+func challengeBasicAuth(context *gin.Context, message string) {
+	context.Writer.Header().Set("WWW-Authenticate", `Basic realm="Wrapperr admin", charset="UTF-8"`)
+	context.JSON(http.StatusUnauthorized, gin.H{"error": message})
+	context.Abort()
+}
+
+// ValidateBasicAuth checks the HTTP Basic credentials of an admin login. On
+// failure it has already answered with a challenge: a missing header asks the
+// browser for credentials, and wrong ones ask again instead of leaving the
+// browser stuck with the saved, wrong ones.
+func ValidateBasicAuth(context *gin.Context, adminConfig models.AdminConfig) (err error) {
 	username, password, okay := context.Request.BasicAuth()
 	if !okay {
-		context.Writer.Header().Add("WWW-Authenticate", `Basic realm="Give username and password"`)
-		context.JSON(http.StatusUnauthorized, gin.H{"error": "No basic auth present."})
-		context.Abort()
+		challengeBasicAuth(context, "No basic auth present.")
 		return errors.New("No basic auth present.")
 	}
 
-	// Hash new password
 	passwordValidity := ComparePasswords(adminConfig.AdminPassword, password)
-
-	// Validate admin username and password
 	if !passwordValidity || adminConfig.AdminUsername != username {
+		context.Set(AuthFailedKey, true)
+		challengeBasicAuth(context, "Login failed. Username or password is incorrect.")
 		return errors.New("Invalid username or password.")
 	}
 
-	return
+	return nil
 }

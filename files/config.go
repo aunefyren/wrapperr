@@ -1,6 +1,7 @@
 package files
 
 import (
+	_ "embed"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -30,10 +31,17 @@ var (
 )
 
 var config_path, _ = filepath.Abs("./config/config.json")
-var default_config_path, _ = filepath.Abs("./files/configDefault.json")
 var certPath, _ = filepath.Abs("./config/cert.pem")
 var certKeyPath, _ = filepath.Abs("./config/key.pem")
-var timezonesPath, _ = filepath.Abs("./files/timezones.json")
+
+// The defaults and the timezone list are compiled into the binary, so loading
+// them does not depend on the working directory.
+//
+//go:embed configDefault.json
+var defaultConfigJSON []byte
+
+//go:embed timezones.json
+var timezonesJSON []byte
 
 // migrationFn takes raw config JSON and returns transformed JSON
 // each function is responsible for bumping "wrapperr_version" to the target version
@@ -501,11 +509,7 @@ func loadConfigFromDisk() (config models.WrapperrConfig, err error) {
 		}
 		log.Println("Backed up un-migrateable config to '" + new_save_loc + "'. Loading default.")
 
-		file, err = os.ReadFile(default_config_path)
-		if err != nil {
-			log.Println("Failed to read file after migration. Error: " + err.Error())
-			return config, errors.New("Failed to read file after migration.")
-		}
+		file = defaultConfigJSON
 	}
 
 	// unmarshal into the current struct, shape is guaranteed correct after migration
@@ -516,14 +520,8 @@ func loadConfigFromDisk() (config models.WrapperrConfig, err error) {
 	}
 
 	// Load default config file for filling in missing/empty values
-	defaultFile, err := os.ReadFile(default_config_path)
-	if err != nil {
-		log.Println("Get config file threw error trying to open the template file. Error: " + err.Error())
-		return config, errors.New("Get config file threw error trying to open the template file.")
-	}
-
 	config_default := models.WrapperrConfig{}
-	if err = json.Unmarshal(defaultFile, &config_default); err != nil {
+	if err = json.Unmarshal(defaultConfigJSON, &config_default); err != nil {
 		log.Println("Get config file threw error trying to parse the template file. Error: " + err.Error())
 		return config, errors.New("Get config file threw error trying to parse the template file.")
 	}
@@ -1077,14 +1075,7 @@ func GetTimezones() (timezones models.Timezones, err error) {
 	timezones = models.Timezones{}
 	err = nil
 
-	// Load config file
-	file, err := os.ReadFile(timezonesPath)
-	if err != nil {
-		return timezones, err
-	}
-
-	// Parse config file
-	err = json.Unmarshal(file, &timezones)
+	err = json.Unmarshal(timezonesJSON, &timezones)
 	if err != nil {
 		return timezones, err
 	}

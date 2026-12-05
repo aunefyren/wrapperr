@@ -70,10 +70,17 @@ async function api(route, body, token) {
   return res.json();
 }
 
+// Logs in as admin and returns the session JWT from the HttpOnly cookie the
+// server sets (the login body no longer carries it).
 async function adminToken() {
-  const res = await api("login/admin", ADMIN);
-  if (!res.data) throw new Error("admin login failed: " + JSON.stringify(res));
-  return "Bearer " + res.data;
+  const res = await fetch(`${WR}/api/login/admin`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(ADMIN),
+  });
+  const cookie = res.headers.getSetCookie().find((c) => c.startsWith("wrapperr-admin=") && !c.startsWith("wrapperr-admin=;"));
+  if (!cookie) throw new Error("admin login failed: " + JSON.stringify(await res.json()));
+  return cookie.split(";")[0].slice("wrapperr-admin=".length);
 }
 
 const report = { base: WR, plex_auth: PLEX_AUTH, started: new Date().toISOString(), pages: [] };
@@ -112,7 +119,7 @@ async function newContext(browser, opts) {
 
 async function setAdminCookie(context) {
   const token = await adminToken();
-  await context.addCookies([{ name: "wrapperr-admin", value: encodeURI(token), url: WR }]);
+  await context.addCookies([{ name: "wrapperr-admin", value: token, url: WR, httpOnly: true, sameSite: "Strict" }]);
 }
 
 async function settle(page) {
@@ -175,6 +182,9 @@ async function run(browser, name, opts, fn) {
     const page = await context.newPage();
     instrument(page, entry);
     await fn(page, entry, context);
+    // Session cookies are HttpOnly: page scripts must never see them.
+    const readable = await page.evaluate(() => document.cookie).catch(() => "");
+    if (readable.includes("wrapperr-")) entry.page_errors.push("session cookie readable by scripts: " + readable.slice(0, 80));
     await capture(page, entry, opts);
   } catch (err) {
     entry.error = String(err.message || err).split("\n")[0];

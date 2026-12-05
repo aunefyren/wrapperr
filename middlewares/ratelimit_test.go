@@ -9,12 +9,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aunefyren/wrapperr/utilities"
 	"github.com/gin-gonic/gin"
 )
 
-// newLimitRouter mirrors the real layout: the limiter on a login route and an
-// admin route whose result is chosen by the test, plus an unlimited poster
-// route that holds each request until hold is closed (nil: no hold).
+// newLimitRouter mirrors the real layout: the limiter on the login route, whose
+// result is chosen by the test, and unlimited admin and poster routes. The
+// poster route holds each request until hold is closed (nil: no hold).
 func newLimitRouter(t *testing.T) *gin.Engine {
 	t.Helper()
 	return newLimitRouterHolding(t, nil, nil)
@@ -22,13 +23,20 @@ func newLimitRouter(t *testing.T) *gin.Engine {
 
 func newLimitRouterHolding(t *testing.T, hold chan struct{}, entered *int32) *gin.Engine {
 	t.Helper()
+	return newLimitRouterWithProxies(t, hold, entered, nil)
+}
+
+// newLimitRouterWithProxies builds the router with the given trusted proxies,
+// as initRouter does from the trusted_proxies setting (nil: trust none).
+func newLimitRouterWithProxies(t *testing.T, hold chan struct{}, entered *int32, proxies []string) *gin.Engine {
+	t.Helper()
 	gin.SetMode(gin.TestMode)
 	adminAuthLimiter = &authLimiter{failures: map[string]*authFailures{}}
-	original := basicAuthEnabled
-	basicAuthEnabled = func() bool { return true }
-	t.Cleanup(func() { basicAuthEnabled = original })
 
 	router := gin.New()
+	if err := router.SetTrustedProxies(proxies); err != nil {
+		t.Fatalf("SetTrustedProxies: %v", err)
+	}
 	api := router.Group("/api")
 	limit := AdminAuthRateLimit()
 	api.GET("/get/poster/:serverHash/:filename", func(context *gin.Context) {
@@ -45,11 +53,16 @@ func newLimitRouterHolding(t *testing.T, hold chan struct{}, entered *int32) *gi
 		case "challenge":
 			context.Writer.Header().Add("WWW-Authenticate", `Basic realm="test"`)
 			context.JSON(http.StatusUnauthorized, gin.H{})
+		case "rejected":
+			// Wrong Basic credentials: challenged again, but a failure.
+			context.Set(utilities.AuthFailedKey, true)
+			context.Writer.Header().Add("WWW-Authenticate", `Basic realm="test"`)
+			context.JSON(http.StatusUnauthorized, gin.H{})
 		default:
 			context.JSON(http.StatusUnauthorized, gin.H{})
 		}
 	})
-	api.POST("/get/config", limit, func(context *gin.Context) {
+	api.POST("/get/config", func(context *gin.Context) {
 		context.JSON(http.StatusUnauthorized, gin.H{})
 	})
 	return router
@@ -82,18 +95,17 @@ func TestAdminAuthRateLimitLogin(t *testing.T) {
 	}
 }
 
-func TestAdminAuthRateLimitBasicHeader(t *testing.T) {
+func TestAdminAuthRateLimitRejectedBasic(t *testing.T) {
+	// Wrong Basic credentials get a new challenge so the browser asks again;
+	// they still count as failures.
 	router := newLimitRouter(t)
 	basic := basicHeader("fakeadmin:wrong-pass")
 
 	for i := 0; i < adminAuthMaxFailures; i++ {
-		send(router, "/api/get/config", "192.0.2.3", basic)
+		send(router, "/api/login/admin?result=rejected", "192.0.2.3", basic)
 	}
-	if code := send(router, "/api/get/config", "192.0.2.3", basic); code != http.StatusTooManyRequests {
+	if code := send(router, "/api/login/admin?result=ok", "192.0.2.3", basic); code != http.StatusTooManyRequests {
 		t.Fatalf("Basic guessing not limited: got %d, want 429", code)
-	}
-	if code := send(router, "/api/login/admin?result=ok", "192.0.2.3", ""); code != http.StatusTooManyRequests {
-		t.Fatalf("login not blocked for the same client: got %d, want 429", code)
 	}
 }
 
@@ -101,8 +113,9 @@ func TestAdminAuthRateLimitIgnores(t *testing.T) {
 	router := newLimitRouter(t)
 
 	for i := 0; i < adminAuthMaxFailures*2; i++ {
-		// Expired bearer sessions are not password guesses.
+		// Admin routes check no password, so they are not limited.
 		send(router, "/api/get/config", "192.0.2.4", "Bearer expired")
+		send(router, "/api/get/config", "192.0.2.4", basicHeader("fakeadmin:wrong-pass"))
 		// The bare Basic challenge carries no credentials.
 		send(router, "/api/login/admin?result=challenge", "192.0.2.4", "")
 	}
@@ -154,20 +167,6 @@ func TestAdminAuthRateLimitSkipsUnlimitedRoutes(t *testing.T) {
 	}
 }
 
-func TestAdminAuthRateLimitBasicDisabled(t *testing.T) {
-	router := newLimitRouter(t)
-	basicAuthEnabled = func() bool { return false }
-
-	// With Basic off the header is refused before any password check, so it is
-	// not a guess and must not lock the client out.
-	for i := 0; i < adminAuthMaxFailures*2; i++ {
-		send(router, "/api/get/config", "192.0.2.7", basicHeader("fakeadmin:wrong-pass"))
-	}
-	if code := send(router, "/api/login/admin?result=ok", "192.0.2.7", ""); code != http.StatusOK {
-		t.Fatalf("got %d, want 200", code)
-	}
-}
-
 func TestAdminAuthRateLimitIgnoresForwardedFor(t *testing.T) {
 	router := newLimitRouter(t)
 
@@ -180,6 +179,33 @@ func TestAdminAuthRateLimitIgnoresForwardedFor(t *testing.T) {
 	if code := send(router, "/api/login/admin?result=ok", "192.0.2.8", ""); code != http.StatusTooManyRequests {
 		t.Fatalf("a rotating X-Forwarded-For escaped the limit: got %d, want 429", code)
 	}
+}
+
+func TestAdminAuthRateLimitTrustedProxy(t *testing.T) {
+	// Behind a trusted proxy each forwarded client has its own limit, so one
+	// client cannot lock out the others.
+	router := newLimitRouterWithProxies(t, nil, nil, []string{"192.0.2.8"})
+
+	for i := 0; i < adminAuthMaxFailures; i++ {
+		request := httptest.NewRequest(http.MethodPost, "/api/login/admin", nil)
+		request.RemoteAddr = "192.0.2.8:40000"
+		request.Header.Set("X-Forwarded-For", "198.51.100.1")
+		router.ServeHTTP(httptest.NewRecorder(), request)
+	}
+
+	check := func(client string, want int) {
+		t.Helper()
+		request := httptest.NewRequest(http.MethodPost, "/api/login/admin?result=ok", nil)
+		request.RemoteAddr = "192.0.2.8:40000"
+		request.Header.Set("X-Forwarded-For", client)
+		recorder := httptest.NewRecorder()
+		router.ServeHTTP(recorder, request)
+		if recorder.Code != want {
+			t.Fatalf("client %s: got %d, want %d", client, recorder.Code, want)
+		}
+	}
+	check("198.51.100.1", http.StatusTooManyRequests)
+	check("198.51.100.2", http.StatusOK)
 }
 
 func TestAdminAuthRateLimitResetAndExpiry(t *testing.T) {

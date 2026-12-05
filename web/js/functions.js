@@ -1,28 +1,16 @@
-function set_cookie(cname, cvalue, exdays) {
-    cvalue = encodeURI(cvalue)
-    var d = new Date();
-    d.setTime(d.getTime() + (exdays*24*60*60*1000));
-    var expires = "expires="+ d.toUTCString();
-    // Session tokens must not travel over plain HTTP once the site is served over HTTPS.
-    var secure = window.location.protocol === "https:" ? " secure;" : "";
-    document.cookie = cname + "=" + cvalue + "; " + expires + "; path=/; samesite=strict;" + secure;
-}
-
-function get_cookie(cname) {
-    var name = cname + "=";
-    var decodedCookie = decodeURIComponent(document.cookie);
-    var ca = decodedCookie.split(';');
-    for(var i = 0; i <ca.length; i++) {
-        var c = ca[i];
-        while (c.charAt(0) == ' '){
-            c = c.substring(1);
+// Sessions live in HttpOnly cookies that the server sets on login and sends
+// back with every same-origin request, so page scripts never handle the token.
+// end_session asks the server to clear one: "admin" or "user".
+function end_session(session, done) {
+    var xhttp = new XMLHttpRequest();
+    xhttp.onreadystatechange = function() {
+        if (this.readyState == 4 && done) {
+            done();
         }
-
-        if (c.indexOf(name) == 0) {
-            return c.substring(name.length, c.length);
-        }
-    }
-    return "";
+    };
+    xhttp.open("post", api_url + "logout");
+    xhttp.setRequestHeader("Content-Type", "application/json;charset=UTF-8");
+    xhttp.send(JSON.stringify({"session": session}));
 }
 
 function makeRequest (method, url, data) {
@@ -207,3 +195,66 @@ function pad_number(num, size) {
     while (num.length < size) num = "0" + num;
     return num;
 }
+
+// Escape a value for HTML text or a quoted attribute. Statistics, titles,
+// user names and config text come from Tautulli, Plex or a shared link, so
+// every such value is escaped before it is concatenated into markup.
+function escapeHtml(value) {
+    return String(value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+// Event handling without inline handlers, which the Content-Security-Policy
+// blocks. Markup names an action in a data attribute, and each page script
+// registers the functions those names may call:
+//
+//   registerActions({ sign_out: function() { sign_out(); } });
+//   <button data-action="sign_out">        click: calls the action
+//   <form data-submit="log_in">            submit: calls the action
+//
+// Actions get the element and the event; arguments travel in other data-*
+// attributes. Only registered names can be called. Every form submit is
+// cancelled: forms here are handled in JavaScript and never post themselves.
+var registeredActions = {};
+
+function registerActions(actions) {
+    for (var name in actions) {
+        if (Object.prototype.hasOwnProperty.call(actions, name)) {
+            registeredActions[name] = actions[name];
+        }
+    }
+}
+
+function runAction(name, element, event) {
+    if (!name) {
+        return;
+    }
+    if (!Object.prototype.hasOwnProperty.call(registeredActions, name)) {
+        console.error("Unknown action: " + name);
+        return;
+    }
+    registeredActions[name](element, event);
+}
+
+document.addEventListener("click", function(event) {
+    var element = event.target.closest("[data-action]");
+    if (element && !element.disabled) {
+        runAction(element.getAttribute("data-action"), element, event);
+    }
+});
+
+document.addEventListener("submit", function(event) {
+    event.preventDefault();
+    var form = event.target;
+    runAction(form.getAttribute("data-submit"), form, event);
+});
+
+// Shared actions used by several pages.
+registerActions({
+    go_to: function(element) { window.location.href = element.getAttribute("data-href"); },
+    toggle_hidden_form: function(element) { toggle_hidden_form(element.getAttribute("data-target")); }
+});

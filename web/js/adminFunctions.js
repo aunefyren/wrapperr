@@ -17,10 +17,10 @@ function get_wrapper_version() {
             }
             
             if(!result.error) {
-                document.getElementById('github_link').innerHTML = 'GitHub (' + result.wrapperr_version + ')';
+                document.getElementById('github_link').textContent = 'GitHub (' + result.wrapperr_version + ')';
 
                 if(result.application_name && result.application_name !== '') {
-                    document.getElementById('application_name').innerHTML = result.application_name + ' Setup';
+                    document.getElementById('application_name').textContent = result.application_name + ' Setup';
                     document.title = result.application_name;
                 }
 
@@ -78,14 +78,14 @@ function get_admin_state(basic_auth) {
                 first_time = true;
                 set_password_form();
             } else {
-                cookie = get_cookie('wrapperr-admin');
-
                 // Remember whether the admin account requires an MFA code so the
                 // login form can show the code field.
                 mfa_enabled = result.mfa;
 
-                if(cookie) {
-                    validate_cookie_admin(cookie, basic_auth);
+                // The session cookie is HttpOnly, so the page cannot see it.
+                // The reply says whether a valid one is present.
+                if(result.session) {
+                    validate_cookie_admin(basic_auth);
                 } else {
                     login_menu(basic_auth);
                 }
@@ -100,7 +100,7 @@ function get_admin_state(basic_auth) {
 }
 
 // Validate admin login
-function validate_cookie_admin(cookie, basic_auth) {
+function validate_cookie_admin(basic_auth) {
     var xhttp = new XMLHttpRequest();
     xhttp.onreadystatechange = function() {
         if (this.readyState == 4) {
@@ -109,14 +109,15 @@ function validate_cookie_admin(cookie, basic_auth) {
                 var result= JSON.parse(this.responseText);
             } catch(error) {
                 console.log('Failed to parse API response. Response: ' + this.responseText)
-            }
-            
-            if(result.error) {
-                set_cookie("wrapperr-admin", "", 1);
                 login_menu(basic_auth);
-                document.getElementById("password_login_form_error").innerHTML = result.error;
+                return;
+            }
+
+            if(result.error) {
+                // No session, or an expired one.
+                login_menu(basic_auth);
             } else {
-                get_config(get_cookie('wrapperr-admin'));
+                get_config();
             }
 
         }
@@ -124,13 +125,12 @@ function validate_cookie_admin(cookie, basic_auth) {
     xhttp.withCredentials = true;
     xhttp.open("post", api_url + "validate/admin");
     xhttp.setRequestHeader("Content-Type", "application/json;charset=UTF-8");
-    xhttp.setRequestHeader("Authorization", cookie);
     xhttp.send();
     return;
 }
 
 // Get config for admin to configure
-function get_config(cookie) {
+function get_config() {
 
     var xhttp = new XMLHttpRequest();
     xhttp.onreadystatechange = function() {
@@ -158,6 +158,7 @@ function get_config(cookie) {
 				use_logs = result.data.use_logs;
                 clientID = result.data.clientID;
                 wrapperr_root = result.data.wrapperr_root;
+                trusted_proxies = result.data.trusted_proxies || '';
                 application_name_str = result.data.application_name;
                 application_url_str = result.data.application_url;
                 winter_theme = result.data.winter_theme;
@@ -314,13 +315,13 @@ function get_config(cookie) {
     xhttp.withCredentials = true;
     xhttp.open("post", api_url + "get/config");
     xhttp.setRequestHeader("Content-Type", "application/json;charset=UTF-8");
-    xhttp.setRequestHeader("Authorization", cookie);
     xhttp.send();
 }
 
 function sign_out() {
-    set_cookie("wrapperr-admin", "", 1);
-    window.location.href="/admin";
+    end_session("admin", function() {
+        window.location.href = (root || "") + "/admin";
+    });
 }
 
 function toggle_hidden_form(div_id) {
@@ -362,3 +363,16 @@ function LogsPageRedirect() {
 function UsersPageRedirect() {
     window.location.href = root+"/admin/users";
 }
+
+// Actions shared by every admin page (see registerActions in functions.js).
+registerActions({
+    AdminPageRedirect: function() { AdminPageRedirect(); },
+    TautulliPageRedirect: function() { TautulliPageRedirect(); },
+    SettingsPageRedirect: function() { SettingsPageRedirect(); },
+    CustomizationPageRedirect: function() { CustomizationPageRedirect(); },
+    CachingPageRedirect: function() { CachingPageRedirect(); },
+    LogsPageRedirect: function() { LogsPageRedirect(); },
+    UsersPageRedirect: function() { UsersPageRedirect(); },
+    get_config: function() { get_config(); },
+    sign_out: function() { sign_out(); }
+});

@@ -1,17 +1,5 @@
 var loaded = false;
 
-// Escape a value for HTML text or a quoted attribute. Statistics, titles and
-// user names come from Tautulli or from a shared link, so every value is
-// escaped before it is concatenated into markup.
-function escapeHtml(value) {
-    return String(value)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
-}
-
 function get_stats() {
 
     var loading_icon = document.getElementById("loading_icon");
@@ -55,7 +43,7 @@ function get_stats() {
                 document.getElementById("search_wrapped_button").style.opacity = '1';
                 document.getElementById("plex_signout_button").disabled = false;
                 document.getElementById("plex_signout_button").style.opacity = '1';
-                document.getElementById('results_error').innerHTML = result.error;
+                document.getElementById('results_error').textContent = result.error;
 
             } else {
                 results = result;
@@ -66,7 +54,6 @@ function get_stats() {
     xhttp.withCredentials = true;
     xhttp.open("post", api_url + "get/statistics");
     xhttp.setRequestHeader("Content-Type", "application/json;charset=UTF-8");
-    xhttp.setRequestHeader("Authorization", cookie);
     xhttp.send(stats_data);
 
     loading_icon.style.display = "inline";
@@ -74,16 +61,24 @@ function get_stats() {
 
 // --- Poster lazy-loading helpers ---------------------------------------------
 // Posters are downloaded by the backend in the background, so a freshly requested
-// poster may 404 on first paint. posterImgTag() emits an <img> wired to
+// poster may 404 on first paint. posterImgTag() emits an <img> with data-poster-*
+// attributes; a document-level error listener passes failed ones to
 // handlePosterError(), which asks the backend to fetch the poster, retries a few
 // times, then applies the element's fallback (hide / hide parent / illustration).
 
 // posterImgTag builds an <img> HTML string for a cached poster.
 // opts: { className, style, alt, fallback } where fallback is "hide",
 // "hide-parent", or a URL to an illustration to swap in on final failure.
+// posterFileKey is the name of the cached file: the metadata ID in the thumb
+// path (the server names files after the image, not the rating key).
+function posterFileKey(thumbPath, ratingKey) {
+    var match = /^\/library\/metadata\/(\d+)\/thumb(\/\d+)?$/.exec(thumbPath || "");
+    return match ? match[1] : String(ratingKey);
+}
+
 function posterImgTag(serverHash, ratingKey, thumbPath, opts) {
     opts = opts || {};
-    var url = api_url + "get/poster/" + encodeURIComponent(serverHash) + "/" + encodeURIComponent(ratingKey) + ".jpg";
+    var url = api_url + "get/poster/" + encodeURIComponent(serverHash) + "/" + encodeURIComponent(posterFileKey(thumbPath, ratingKey)) + ".jpg";
     var attrs = "";
     attrs += " class='" + escapeHtml(opts.className || "") + "'";
     attrs += " alt='" + escapeHtml(opts.alt || "Poster") + "'";
@@ -93,7 +88,7 @@ function posterImgTag(serverHash, ratingKey, thumbPath, opts) {
     attrs += " data-poster-thumb='" + escapeHtml(encodeURIComponent(thumbPath || "")) + "'";
     attrs += " data-poster-fallback='" + escapeHtml(opts.fallback || "hide") + "'";
     attrs += " data-poster-retry='0'";
-    return "<img src='" + escapeHtml(url) + "'" + attrs + " onerror='handlePosterError(this)' />";
+    return "<img src='" + escapeHtml(url) + "'" + attrs + "  />";
 }
 
 // requestPosterDownload asks the backend to fetch a missing poster (best effort).
@@ -103,9 +98,6 @@ function requestPosterDownload(serverHash, ratingKey, thumbPath) {
         var xhttp = new XMLHttpRequest();
         xhttp.open("post", api_url + "download/poster");
         xhttp.setRequestHeader("Content-Type", "application/json;charset=UTF-8");
-        if (typeof functions !== "undefined" && functions.plex_auth && typeof cookie !== "undefined") {
-            xhttp.setRequestHeader("Authorization", cookie);
-        }
         xhttp.send(JSON.stringify({
             server_hash: serverHash,
             rating_key: parseInt(ratingKey, 10),
@@ -118,7 +110,6 @@ var POSTER_MAX_RETRIES = 4;
 
 // handlePosterError retries a failed poster load, then applies its fallback.
 function handlePosterError(img) {
-    img.onerror = null; // prevent error loops while we manage retries
     var serverHash = img.getAttribute("data-poster-hash");
     var ratingKey = img.getAttribute("data-poster-key");
     var thumbPath = decodeURIComponent(img.getAttribute("data-poster-thumb") || "");
@@ -133,13 +124,14 @@ function handlePosterError(img) {
     if (attempts < POSTER_MAX_RETRIES) {
         img.setAttribute("data-poster-retry", attempts + 1);
         setTimeout(function() {
-            img.onerror = function() { handlePosterError(img); };
-            img.src = api_url + "get/poster/" + encodeURIComponent(serverHash) + "/" + encodeURIComponent(ratingKey) + ".jpg?r=" + (attempts + 1);
+            img.src = api_url + "get/poster/" + encodeURIComponent(serverHash) + "/" + encodeURIComponent(posterFileKey(thumbPath, ratingKey)) + ".jpg?r=" + (attempts + 1);
         }, 1200 * (attempts + 1));
         return;
     }
 
-    // Out of retries: apply fallback.
+    // Out of retries: apply the fallback, and stop treating the element as a
+    // poster so a failing illustration does not start the retries again.
+    img.removeAttribute("data-poster-hash");
     if (fallback === "hide-parent" && img.parentElement) {
         img.parentElement.style.display = "none";
     } else if (fallback === "hide") {
@@ -167,7 +159,7 @@ function load_page(data){
     loaded = true;
 
     if(results.error) {
-        $('#results_error').text(results.message);
+        document.getElementById('results_error').textContent = results.message;
         loading_icon.style.display = "none";
         search_button("SEARCH");
         return
@@ -229,6 +221,30 @@ function load_introduction() {
 }
 
 // Toggle list to plays or duration
+// Sort toggles of the top lists, keyed by button id. Each holds functions that
+// return the list sorted by plays and by duration. A list with a toggle starts
+// sorted by duration, so the first click sorts it by plays.
+var topListSorts = {};
+
+function register_top_list_sort(button_id, sort) {
+    sort.by_plays = false;
+    topListSorts[button_id] = sort;
+}
+
+function sort_top_list(button) {
+    var sort = topListSorts[button.id];
+    if(!sort) {
+        return;
+    }
+    sort.by_plays = !sort.by_plays;
+    var array = sort.by_plays ? sort.plays() : sort.duration();
+    if(sort.names) {
+        top_list_names_sort_by(array, sort.title, sort.div_id, button.id, functions);
+    } else {
+        top_list_sort_by(array, sort.title, sort.music, sort.show, sort.year, sort.div_id, button.id, functions);
+    }
+}
+
 function top_list_sort_by(array, title, music, show, year, div_id, button_id, functions_data) {
     document.getElementById(div_id).outerHTML = top_list(array, title, music, show, year, div_id);
 
@@ -239,12 +255,6 @@ function top_list_sort_by(array, title, music, show, year, div_id, button_id, fu
         button_text.textContent = functions_data.wrapperr_sort_plays;
     }
 
-    var button = document.getElementById(button_id);
-    if(button.getAttribute('onclick').includes('_duration')) {
-        button.setAttribute( "onclick", button.getAttribute('onclick').replaceAll('_duration', '_plays'));
-    } else {
-        button.setAttribute( "onclick", button.getAttribute('onclick').replaceAll('_plays', '_duration'));
-    }
 }
 
 //MOVIES
@@ -275,7 +285,8 @@ function load_movies() {
                 text += "<div class='boks2'>";
 
                     if(functions.stats_order_by_plays !== false && functions.stats_order_by_duration !== false) {
-                        text += '<button class="form-control btn" style="margin: 0.5em auto; width: fit-content;" name="user_movies_data_movies_button" id="user_movies_data_movies_button" onclick="top_list_sort_by(results.user.user_movies.data.movies_plays, functions.get_user_movie_stats_top_movie_plural, false, false, true, \'user_movies_data_movies\', \'user_movies_data_movies_button\', functions);"><img src="assets/tweak.svg" class="btn_logo"><p2 id="user_movies_data_movies_button_text">' + escapeHtml(functions.wrapperr_sort_plays) + '</p2></button>';
+                        register_top_list_sort('user_movies_data_movies_button', { plays: function() { return results.user.user_movies.data.movies_plays; }, duration: function() { return results.user.user_movies.data.movies_duration; }, title: functions.get_user_movie_stats_top_movie_plural, music: false, show: false, year: true, div_id: 'user_movies_data_movies' });
+                        text += '<button class="form-control btn" style="margin: 0.5em auto; width: fit-content;" name="user_movies_data_movies_button" id="user_movies_data_movies_button" data-action="sort_top_list"><img src="assets/tweak.svg" class="btn_logo"><p2 id="user_movies_data_movies_button_text">' + escapeHtml(functions.wrapperr_sort_plays) + '</p2></button>';
                     }
                     
                     if(functions.stats_order_by_duration !== false) {
@@ -404,7 +415,8 @@ function load_shows() {
                 text += "<div class='boks2'>";
 
                     if(functions.stats_order_by_plays !== false && functions.stats_order_by_duration !== false) {
-                        text += '<button class="form-control btn" style="margin: 0.5em auto; width: fit-content;" name="user_shows_data_shows_button" id="user_shows_data_shows_button" onclick="top_list_sort_by(results.user.user_shows.data.shows_plays, functions.get_user_show_stats_top_show_plural, false, true, false, \'user_shows_data_shows\', \'user_shows_data_shows_button\', functions);"><img src="assets/tweak.svg" class="btn_logo"><p2 id="user_shows_data_shows_button_text">' + escapeHtml(functions.wrapperr_sort_plays) + '</p2></button>';
+                        register_top_list_sort('user_shows_data_shows_button', { plays: function() { return results.user.user_shows.data.shows_plays; }, duration: function() { return results.user.user_shows.data.shows_duration; }, title: functions.get_user_show_stats_top_show_plural, music: false, show: true, year: false, div_id: 'user_shows_data_shows' });
+                        text += '<button class="form-control btn" style="margin: 0.5em auto; width: fit-content;" name="user_shows_data_shows_button" id="user_shows_data_shows_button" data-action="sort_top_list"><img src="assets/tweak.svg" class="btn_logo"><p2 id="user_shows_data_shows_button_text">' + escapeHtml(functions.wrapperr_sort_plays) + '</p2></button>';
                     }
                     
                     if(functions.stats_order_by_duration !== false) {
@@ -532,7 +544,8 @@ function load_music() {
                 text += "<div class='boks2'>";
 
                     if(functions.stats_order_by_plays !== false && functions.stats_order_by_duration !== false) {
-                        text += '<button class="form-control btn" style="margin: 0.5em auto; width: fit-content;" name="user_music_data_tracks_button" id="user_music_data_tracks_button" onclick="top_list_sort_by(results.user.user_music.data.tracks_plays, functions.get_user_music_stats_top_track_plural, \'track\', false, false, \'user_music_data_tracks\', \'user_music_data_tracks_button\', functions);"><img src="assets/tweak.svg" class="btn_logo"><p2 id="user_music_data_tracks_button_text">' + escapeHtml(functions.wrapperr_sort_plays) + '</p2></button>';
+                        register_top_list_sort('user_music_data_tracks_button', { plays: function() { return results.user.user_music.data.tracks_plays; }, duration: function() { return results.user.user_music.data.tracks_duration; }, title: functions.get_user_music_stats_top_track_plural, music: 'track', show: false, year: false, div_id: 'user_music_data_tracks' });
+                        text += '<button class="form-control btn" style="margin: 0.5em auto; width: fit-content;" name="user_music_data_tracks_button" id="user_music_data_tracks_button" data-action="sort_top_list"><img src="assets/tweak.svg" class="btn_logo"><p2 id="user_music_data_tracks_button_text">' + escapeHtml(functions.wrapperr_sort_plays) + '</p2></button>';
                     }
 
                     if(functions.stats_order_by_duration !== false) {
@@ -546,7 +559,8 @@ function load_music() {
 				text += "<div class='boks2'>";
 
                     if(functions.stats_order_by_plays !== false && functions.stats_order_by_duration !== false) {
-                        text += '<button class="form-control btn" style="margin: 0.5em auto; width: fit-content;" name="user_music_data_albums_button" id="user_music_data_albums_button" onclick="top_list_sort_by(results.user.user_music.data.albums_plays, functions.get_user_music_stats_top_album_plural, \'album\', false, false, \'user_music_data_albums\', \'user_music_data_albums_button\', functions);"><img src="assets/tweak.svg" class="btn_logo"><p2 id="user_music_data_albums_button_text">' + escapeHtml(functions.wrapperr_sort_plays) + '</p2></button>';
+                        register_top_list_sort('user_music_data_albums_button', { plays: function() { return results.user.user_music.data.albums_plays; }, duration: function() { return results.user.user_music.data.albums_duration; }, title: functions.get_user_music_stats_top_album_plural, music: 'album', show: false, year: false, div_id: 'user_music_data_albums' });
+                        text += '<button class="form-control btn" style="margin: 0.5em auto; width: fit-content;" name="user_music_data_albums_button" id="user_music_data_albums_button" data-action="sort_top_list"><img src="assets/tweak.svg" class="btn_logo"><p2 id="user_music_data_albums_button_text">' + escapeHtml(functions.wrapperr_sort_plays) + '</p2></button>';
                     }
                     
                     if(functions.stats_order_by_duration !== false) {
@@ -560,7 +574,8 @@ function load_music() {
 				text += "<div class='boks2'>";
 
                     if(functions.stats_order_by_plays !== false && functions.stats_order_by_duration !== false) {
-                        text += '<button class="form-control btn" style="margin: 0.5em auto; width: fit-content;" name="user_music_data_artists_button" id="user_music_data_artists_button" onclick="top_list_sort_by(results.user.user_music.data.artists_plays, functions.get_user_music_stats_top_artist_plural, \'artist\', false, false, \'user_music_data_artists\', \'user_music_data_artists_button\', functions);"><img src="assets/tweak.svg" class="btn_logo"><p2 id="user_music_data_artists_button_text">' + escapeHtml(functions.wrapperr_sort_plays) + '</p2></button>';
+                        register_top_list_sort('user_music_data_artists_button', { plays: function() { return results.user.user_music.data.artists_plays; }, duration: function() { return results.user.user_music.data.artists_duration; }, title: functions.get_user_music_stats_top_artist_plural, music: 'artist', show: false, year: false, div_id: 'user_music_data_artists' });
+                        text += '<button class="form-control btn" style="margin: 0.5em auto; width: fit-content;" name="user_music_data_artists_button" id="user_music_data_artists_button" data-action="sort_top_list"><img src="assets/tweak.svg" class="btn_logo"><p2 id="user_music_data_artists_button_text">' + escapeHtml(functions.wrapperr_sort_plays) + '</p2></button>';
                     }
 
                     if(functions.stats_order_by_duration !== false) {
@@ -1007,8 +1022,7 @@ function renderNostalgiaChart(birth_decade_data, chartTitle, chartLegend) {
         }
 
         html += '<div style="flex: 1; height: ' + barHeight + '%; background: ' + barColor + '; border-radius: 2px 2px 0 0; cursor: pointer; transition: all 0.2s ease; position: relative;" ';
-        html += 'onmouseover="this.style.background=\'' + highlightColor + '\'; this.style.transform=\'scaleY(1.1)\'; this.querySelector(\'.tooltip\').style.display=\'block\';" ';
-        html += 'onmouseout="this.style.background=\'' + barColor + '\'; this.style.transform=\'scaleY(1)\'; this.querySelector(\'.tooltip\').style.display=\'none\';">';
+        html += 'data-bar-color="' + barColor + '" data-highlight-color="' + highlightColor + '">';
 
         // Tooltip
         html += '<div class="tooltip" style="display: none; position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.9); color: white; padding: 6px 10px; border-radius: 6px; white-space: nowrap; font-size: 0.8em; margin-bottom: 5px; z-index: 1000; pointer-events: none;">';
@@ -1208,12 +1222,6 @@ function top_list_names_sort_by(array, title, div_id, button_id, functions_data)
         button_text.textContent = functions_data.wrapperr_sort_plays;
     }
 
-    var button = document.getElementById(button_id);
-    if(button.getAttribute('onclick').includes('_duration')) {
-        button.setAttribute( "onclick", button.getAttribute('onclick').replaceAll('_duration', '_plays'));
-    } else {
-        button.setAttribute( "onclick", button.getAttribute('onclick').replaceAll('_plays', '_duration'));
-    }
 }
 
 //TOP USERS
@@ -1232,7 +1240,8 @@ function load_users() {
                 text += "<div class='boks2'>";
 
                     if(functions.stats_order_by_plays !== false && functions.stats_order_by_duration !== false) {
-                        text += '<button class="form-control btn" style="margin: 0.5em auto; width: fit-content;" name="year_stats_year_users_button" id="year_stats_year_users_button" onclick="top_list_names_sort_by(results.year_stats.year_users.data.users_plays, \'Top users\', \'year_stats_year_users\', \'year_stats_year_users_button\', functions);"><img src="assets/tweak.svg" class="btn_logo"><p2 id="year_stats_year_users_button_text">' + escapeHtml(functions.wrapperr_sort_plays) + '</p2></button>';
+                        register_top_list_sort('year_stats_year_users_button', { names: true, plays: function() { return results.year_stats.year_users.data.users_plays; }, duration: function() { return results.year_stats.year_users.data.users_duration; }, title: 'Top users', div_id: 'year_stats_year_users' });
+                        text += '<button class="form-control btn" style="margin: 0.5em auto; width: fit-content;" name="year_stats_year_users_button" id="year_stats_year_users_button" data-action="sort_top_list"><img src="assets/tweak.svg" class="btn_logo"><p2 id="year_stats_year_users_button_text">' + escapeHtml(functions.wrapperr_sort_plays) + '</p2></button>';
                     }
                     
                     if(functions.stats_order_by_duration !== false) {
@@ -1294,7 +1303,8 @@ function load_users() {
                 text += "<div class='boks2'>";
 
                     if(functions.stats_order_by_plays !== false && functions.stats_order_by_duration !== false) {
-                        text += '<button class="form-control btn" style="margin: 0.5em auto; width: fit-content;" name="year_stats_year_movies_button" id="year_stats_year_movies_button" onclick="top_list_sort_by(results.year_stats.year_movies.data.movies_plays, \'Top movies\', false, false, true, \'year_stats_year_movies\', \'year_stats_year_movies_button\', functions);"><img src="assets/tweak.svg" class="btn_logo"><p2 id="year_stats_year_movies_button_text">' + escapeHtml(functions.wrapperr_sort_plays) + '</p2></button>';
+                        register_top_list_sort('year_stats_year_movies_button', { plays: function() { return results.year_stats.year_movies.data.movies_plays; }, duration: function() { return results.year_stats.year_movies.data.movies_duration; }, title: 'Top movies', music: false, show: false, year: true, div_id: 'year_stats_year_movies' });
+                        text += '<button class="form-control btn" style="margin: 0.5em auto; width: fit-content;" name="year_stats_year_movies_button" id="year_stats_year_movies_button" data-action="sort_top_list"><img src="assets/tweak.svg" class="btn_logo"><p2 id="year_stats_year_movies_button_text">' + escapeHtml(functions.wrapperr_sort_plays) + '</p2></button>';
                     }
 
                     if(functions.stats_order_by_duration !== false) {
@@ -1310,7 +1320,8 @@ function load_users() {
                 text += "<div class='boks2'>";
 
                     if(functions.stats_order_by_plays !== false && functions.stats_order_by_duration !== false) {
-                        text += '<button class="form-control btn" style="margin: 0.5em auto; width: fit-content;" name="year_stats_year_shows_button" id="year_stats_year_shows_button" onclick="top_list_sort_by(results.year_stats.year_shows.data.shows_plays, \'Top shows\', false, true, false, \'year_stats_year_shows\', \'year_stats_year_shows_button\', functions);"><img src="assets/tweak.svg" class="btn_logo"><p2 id="year_stats_year_shows_button_text">' + escapeHtml(functions.wrapperr_sort_plays) + '</p2></button>';
+                        register_top_list_sort('year_stats_year_shows_button', { plays: function() { return results.year_stats.year_shows.data.shows_plays; }, duration: function() { return results.year_stats.year_shows.data.shows_duration; }, title: 'Top shows', music: false, show: true, year: false, div_id: 'year_stats_year_shows' });
+                        text += '<button class="form-control btn" style="margin: 0.5em auto; width: fit-content;" name="year_stats_year_shows_button" id="year_stats_year_shows_button" data-action="sort_top_list"><img src="assets/tweak.svg" class="btn_logo"><p2 id="year_stats_year_shows_button_text">' + escapeHtml(functions.wrapperr_sort_plays) + '</p2></button>';
                     }
                     
                     if(functions.stats_order_by_duration !== false) {
@@ -1326,7 +1337,8 @@ function load_users() {
                 text += "<div class='boks2'>";
 
                     if(functions.stats_order_by_plays !== false && functions.stats_order_by_duration !== false) {
-                        text += '<button class="form-control btn" style="margin: 0.5em auto; width: fit-content;" name="year_stats_year_music_button" id="year_stats_year_music_button" onclick="top_list_sort_by(results.year_stats.year_music.data.artists_plays, \'Top artists\', \'artist\', false, false, \'year_stats_year_music\', \'year_stats_year_music_button\', functions);"><img src="assets/tweak.svg" class="btn_logo"><p2 id="year_stats_year_music_button_text">' + escapeHtml(functions.wrapperr_sort_plays) + '</p2></button>';
+                        register_top_list_sort('year_stats_year_music_button', { plays: function() { return results.year_stats.year_music.data.artists_plays; }, duration: function() { return results.year_stats.year_music.data.artists_duration; }, title: 'Top artists', music: 'artist', show: false, year: false, div_id: 'year_stats_year_music' });
+                        text += '<button class="form-control btn" style="margin: 0.5em auto; width: fit-content;" name="year_stats_year_music_button" id="year_stats_year_music_button" data-action="sort_top_list"><img src="assets/tweak.svg" class="btn_logo"><p2 id="year_stats_year_music_button_text">' + escapeHtml(functions.wrapperr_sort_plays) + '</p2></button>';
                     }
                     
                     if(functions.stats_order_by_duration !== false) {
@@ -1368,7 +1380,7 @@ function load_outro() {
             if(!link_mode && functions.create_share_links) {
 
                 text += "<div class='form-group' id='share_wrapped_div' style=''>";
-                    text += "<button class='form-control btn' name='share_wrapped_button' id='share_wrapped_button' onclick='create_wrapped_link()'>";
+                    text += "<button class='form-control btn' name='share_wrapped_button' id='share_wrapped_button' data-action='create_wrapped_link'>";
                         text += "<img src='assets/share.svg' class='btn_logo'>";
                         text += "<p2 id='share_wrapped_button_text'>Share wrapped page</p2>";
                     text += "</button>";
@@ -1381,10 +1393,10 @@ function load_outro() {
                 text += "<div class='form-group' id='share_wrapped_results_div' style='display: none; flex-direction: row; flex-wrap: wrap; align-content: flex-start; justify-content: center; align-items: flex-start; border-radius: 6px; margin: 0 0 0.5em 0; padding: 0.5em;'>";
                         text += "<div class='form-control btn' id='share_wrapped_delete_button' style='background-color: var(--white); cursor: default;'>";
                             text += "<span id='share_wrapped_results_url' class='share_wrapped_url' style=''></span>";
-                            text += "<img id='share_wrapped_copy' src='assets/share.svg' style='' title='Click to copy the URL' onclick='copy_link_user();'>";
+                            text += "<img id='share_wrapped_copy' src='assets/share.svg' style='' title='Click to copy the URL' data-action='copy_link_user'>";
 
                             if(functions.plex_auth) {
-                                text += "<img id='share_wrapped_delete' src='assets/trash.svg' style='' title='Click to delete this URL' onclick='delete_new_link_user();'>";
+                                text += "<img id='share_wrapped_delete' src='assets/trash.svg' style='' title='Click to delete this URL' data-action='delete_new_link_user'>";
                             }
 
                             text += "</div>";
@@ -1395,7 +1407,7 @@ function load_outro() {
                 var url_home = window.location.href.split('?')[0];
 
                 text += "<div class='form-group' id='return_home_div' style=''>";
-                    text += `<button class='form-control btn' name='return_home_button' id='return_home_button' onclick='window.location.href = ` + escapeHtml(JSON.stringify(url_home)) + `;'>`;
+                    text += `<button class='form-control btn' name='return_home_button' id='return_home_button' data-action='go_to' data-href='` + escapeHtml(url_home) + `'>`;
                         text += "<img src='assets/restart.svg' class='btn_logo'>";
                         text += "<p2 id='return_home_text'>Return</p2>";
                     text += "</button>";
@@ -1431,11 +1443,6 @@ function create_wrapped_link() {
     // console.log(wrapped_data);
     // return;
     
-    var bearerToken = ""
-    if(functions.plex_auth) {
-        bearerToken = cookie
-    }
-
     var xhttp = new XMLHttpRequest();
     xhttp.onreadystatechange = function() {
     if (this.readyState == 4) {
@@ -1468,7 +1475,6 @@ function create_wrapped_link() {
     xhttp.withCredentials = true;
     xhttp.open("post", api_url + "create/share-link");
     xhttp.setRequestHeader("Content-Type", "application/json;charset=UTF-8");
-    xhttp.setRequestHeader("Authorization", bearerToken);
     xhttp.send(wrapped_data);
 }
 
@@ -1539,45 +1545,68 @@ function delete_new_link_user() {
     xhttp.withCredentials = true;
     xhttp.open("post", api_url + "delete/user-share-link");
     xhttp.setRequestHeader("Content-Type", "application/json;charset=UTF-8");
-    xhttp.setRequestHeader("Authorization", cookie);
     xhttp.send(cookie_data);
     return;
 }
 
-// Change background color for each category
-$(window).scroll(function() {
-    
-    if(loaded) {
-
-        // Select the window, body and elements containing stats
-        var $window = $(window),
-            $body = $('body'),
-            $panel = $('.boks');
-        
-        // Change 33% earlier than scroll position so colour is there when you arrive
-        var scroll = $window.scrollTop() + ($window.height() / 3);
-    
-        $panel.each(function () {
-            var $this = $(this);
-
-            // If position is within range of this panel.
-            // So position of (position of top of div <= scroll position) && (position of bottom of div > scroll position).
-            // Remember we set the scroll to 33% earlier in scroll var.
-            if ($this.position().top <= scroll && $this.position().top + $this.height() > scroll) {
-
-            // Remove all classes on body with color-
-            $body.removeClass(function (index, css) {
-                return (css.match (/(^|\s)color-\S+/g) || []).join(' ');
-            });
-
-            // Add class of currently active div
-            $body.addClass('color-' + $(this).data('color'));
-            }
-        });    
-
+// Change the background color to match the stats section in view.
+function update_background_color() {
+    if(!loaded) {
+        return;
     }
-    
-  }).scroll();
+
+    // Change 33% earlier than the scroll position so the colour is there when
+    // the section arrives.
+    var scroll = window.scrollY + (window.innerHeight / 3);
+    var body = document.body;
+
+    document.querySelectorAll('.boks').forEach(function(panel) {
+        var top = panel.offsetTop;
+        if(top <= scroll && top + panel.offsetHeight > scroll) {
+            Array.prototype.slice.call(body.classList).forEach(function(name) {
+                if(name.indexOf('color-') === 0) {
+                    body.classList.remove(name);
+                }
+            });
+            body.classList.add('color-' + panel.getAttribute('data-color'));
+        }
+    });
+}
+
+window.addEventListener('scroll', update_background_color);
+
+// Hovering a bar of the decade chart highlights it and shows its tooltip.
+function decade_bar_hover(event, entering) {
+    var bar = event.target.closest('[data-highlight-color]');
+    if(!bar || bar.contains(event.relatedTarget)) {
+        return;
+    }
+    bar.style.background = bar.getAttribute(entering ? 'data-highlight-color' : 'data-bar-color');
+    bar.style.transform = entering ? 'scaleY(1.1)' : 'scaleY(1)';
+    var tooltip = bar.querySelector('.tooltip');
+    if(tooltip) {
+        tooltip.style.display = entering ? 'block' : 'none';
+    }
+}
+
+document.addEventListener('mouseover', function(event) { decade_bar_hover(event, true); });
+document.addEventListener('mouseout', function(event) { decade_bar_hover(event, false); });
+
+// Poster images that fail to load are retried (error events do not bubble,
+// so this listens in the capture phase).
+document.addEventListener('error', function(event) {
+    var img = event.target;
+    if(img && img.tagName === 'IMG' && img.hasAttribute('data-poster-hash')) {
+        handlePosterError(img);
+    }
+}, true);
+
+registerActions({
+    sort_top_list: function(button) { sort_top_list(button); },
+    create_wrapped_link: function() { create_wrapped_link(); },
+    copy_link_user: function() { copy_link_user(); },
+    delete_new_link_user: function() { delete_new_link_user(); }
+});
 
   // Returns HTML: the text and every value placed into it are escaped.
   function ReplaceStandardStrings(string) {

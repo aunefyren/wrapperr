@@ -2,14 +2,14 @@ function loadAdminPage() {
     topFunction();
 
     var html = '<div class="form-group newline">';
-    html += `<button class="form-control btn" name="admin_menu_return_button" id="admin_menu_return_button" onclick="AdminPageRedirect();"><img src="${root}/assets/trash.svg" class="btn_logo"></img><p2 id="admin_menu_return_button_text">Return</p2></button>`;
+    html += `<button class="form-control btn" name="admin_menu_return_button" id="admin_menu_return_button" data-action="AdminPageRedirect"><img src="${root}/assets/trash.svg" class="btn_logo"></img><p2 id="admin_menu_return_button_text">Return</p2></button>`;
     html += '</div>';
 
     html += '<div class="form-group newline">';
     html += '<hr>';
     html += '</div>';
 
-    html += '<form id="wrapperr_customization_form" onsubmit="return false;">'
+    html += '<form id="wrapperr_customization_form">'
 
     html += '<div class="form-group">';
     html += '<label for="stats_order_by_plays" title="Whether top lists can be ordered by plays.">Order lists by plays:<br>';
@@ -35,7 +35,7 @@ function loadAdminPage() {
 
     html += '<div class="form-group">';
     html += '<label for="stats_top_list_length" title="Use 0 for no limit.">Maximum length of top lists:<br>';
-    html += '<input type="number" class="form-control" id="stats_top_list_length" value="' + stats_top_list_length + '" autocomplete="off" placeholder="" required /><br>';
+    html += '<input type="number" class="form-control" id="stats_top_list_length" value="' + escapeHtml(stats_top_list_length) + '" autocomplete="off" placeholder="" required /><br>';
     html += '</div>';
 
     html += '<div class="form-group">';
@@ -62,7 +62,7 @@ function loadAdminPage() {
 
     html += '<div class="form-group">';
     html += '<label for="poster_cache_max_age_days" title="Maximum age in days before posters are re-downloaded. Default: 30 days.">Poster Cache Age (days):<br>';
-    html += '<input type="number" class="form-control" id="poster_cache_max_age_days" value="' + poster_cache_max_age_days + '" min="1" max="365" autocomplete="off" placeholder="30" required /><br>';
+    html += '<input type="number" class="form-control" id="poster_cache_max_age_days" value="' + escapeHtml(poster_cache_max_age_days) + '" min="1" max="365" autocomplete="off" placeholder="30" required /><br>';
     html += '</div>';
 
     html += '<div class="form-group newline">';
@@ -172,12 +172,12 @@ function loadAdminPage() {
         
             html += '<div class="form-group">';
             html += '<label for="get_user_movie_stats_top_movie" title="Custom title of the list of top movies (singular).">Title of top movie list:<br>';
-            html += '<input type="text" class="form-control" id="get_user_movie_stats_top_movie" value="' + get_user_movie_stats_top_movie + '" autocomplete="off" placeholder="" required /><br>';
+            html += '<input type="text" class="form-control" id="get_user_movie_stats_top_movie" value="' + escapeHtml(get_user_movie_stats_top_movie) + '" autocomplete="off" placeholder="" required /><br>';
             html += '</div>';
 
             html += '<div class="form-group">';
             html += '<label for="get_user_movie_stats_top_movie_plural" title="Custom title of the list of top movies (plural).">Title of top movies list:<br>';
-            html += '<input type="text" class="form-control" id="get_user_movie_stats_top_movie_plural" value="' + get_user_movie_stats_top_movie_plural + '" autocomplete="off" placeholder="" required /><br>';
+            html += '<input type="text" class="form-control" id="get_user_movie_stats_top_movie_plural" value="' + escapeHtml(get_user_movie_stats_top_movie_plural) + '" autocomplete="off" placeholder="" required /><br>';
             html += '</div>';
         
         html += '</div>';
@@ -325,12 +325,12 @@ function loadAdminPage() {
 
             html += '<div class="form-group">';
             html += '<label for="get_user_movie_stats_birth_decade_chart_title" title="Title for the birth decade chart.">Movie birth decade chart title:<br>';
-            html += '<input type="text" class="form-control" id="get_user_movie_stats_birth_decade_chart_title" value="' + get_user_movie_stats_birth_decade_chart_title + '" autocomplete="off" placeholder="" required /><br>';
+            html += '<input type="text" class="form-control" id="get_user_movie_stats_birth_decade_chart_title" value="' + escapeHtml(get_user_movie_stats_birth_decade_chart_title) + '" autocomplete="off" placeholder="" required /><br>';
             html += '</div>';
 
             html += '<div class="form-group">';
             html += '<label for="get_user_movie_stats_birth_decade_chart_legend" title="Legend for the birth decade chart.">Movie birth decade chart legend:<br>';
-            html += '<input type="text" class="form-control" id="get_user_movie_stats_birth_decade_chart_legend" value="' + get_user_movie_stats_birth_decade_chart_legend + '" autocomplete="off" placeholder="" required /><br>';
+            html += '<input type="text" class="form-control" id="get_user_movie_stats_birth_decade_chart_legend" value="' + escapeHtml(get_user_movie_stats_birth_decade_chart_legend) + '" autocomplete="off" placeholder="" required /><br>';
             html += '</div>';
 
         html += '</div>';
@@ -338,7 +338,7 @@ function loadAdminPage() {
     html += '</div>';
 
     html += '<div class="form-group newline">';
-    html += `<button class="form-control btn" name="get_user_movie_stats_custom_button" id="get_user_movie_stats_custom_button" onclick="toggle_hidden_form(\'get_user_movie_stats_custom\')"><img src="${root}/assets/tweak.svg" class="btn_logo"></img><p2 id="get_user_movie_stats_custom_button_text">Custom text</p2></button>`;
+    html += `<button class="form-control btn" name="get_user_movie_stats_custom_button" id="get_user_movie_stats_custom_button" data-action="toggle_hidden_form" data-target="get_user_movie_stats_custom"><img src="${root}/assets/tweak.svg" class="btn_logo"></img><p2 id="get_user_movie_stats_custom_button_text">Custom text</p2></button>`;
     html += '</div>';
 
     html += '<div class="form-group">';
@@ -437,12 +437,12 @@ function loadAdminPage() {
         
             html += '<div class="form-group">';
             html += '<label for="get_user_show_stats_top_show" title="Custom title of the list of top show (singular).">Title of top show list:<br>';
-            html += '<input type="text" class="form-control" id="get_user_show_stats_top_show" value="' + get_user_show_stats_top_show + '" autocomplete="off" placeholder="" required /><br>';
+            html += '<input type="text" class="form-control" id="get_user_show_stats_top_show" value="' + escapeHtml(get_user_show_stats_top_show) + '" autocomplete="off" placeholder="" required /><br>';
             html += '</div>';
 
             html += '<div class="form-group">';
             html += '<label for="get_user_show_stats_top_show_plural" title="Custom title of the list of top shows (plural).">Title of top shows list:<br>';
-            html += '<input type="text" class="form-control" id="get_user_show_stats_top_show_plural" value="' + get_user_show_stats_top_show_plural + '" autocomplete="off" placeholder="" required /><br>';
+            html += '<input type="text" class="form-control" id="get_user_show_stats_top_show_plural" value="' + escapeHtml(get_user_show_stats_top_show_plural) + '" autocomplete="off" placeholder="" required /><br>';
             html += '</div>';
         
         html += '</div>';
@@ -542,12 +542,12 @@ function loadAdminPage() {
 
             html += '<div class="form-group">';
             html += '<label for="get_user_show_stats_birth_decade_chart_title" title="Title for the birth decade chart.">Show birth decade chart title:<br>';
-            html += '<input type="text" class="form-control" id="get_user_show_stats_birth_decade_chart_title" value="' + get_user_show_stats_birth_decade_chart_title + '" autocomplete="off" placeholder="" required /><br>';
+            html += '<input type="text" class="form-control" id="get_user_show_stats_birth_decade_chart_title" value="' + escapeHtml(get_user_show_stats_birth_decade_chart_title) + '" autocomplete="off" placeholder="" required /><br>';
             html += '</div>';
 
             html += '<div class="form-group">';
             html += '<label for="get_user_show_stats_birth_decade_chart_legend" title="Legend for the birth decade chart.">Show birth decade chart legend:<br>';
-            html += '<input type="text" class="form-control" id="get_user_show_stats_birth_decade_chart_legend" value="' + get_user_show_stats_birth_decade_chart_legend + '" autocomplete="off" placeholder="" required /><br>';
+            html += '<input type="text" class="form-control" id="get_user_show_stats_birth_decade_chart_legend" value="' + escapeHtml(get_user_show_stats_birth_decade_chart_legend) + '" autocomplete="off" placeholder="" required /><br>';
             html += '</div>';
 
         html += '</div>';
@@ -556,7 +556,7 @@ function loadAdminPage() {
     html += '</div>';
 
     html += '<div class="form-group newline">';
-    html += `<button class="form-control btn" name="get_user_show_stats_custom_button" id="get_user_show_stats_custom_button" onclick="toggle_hidden_form(\'get_user_show_stats_custom\')"><img src="${root}/assets/tweak.svg" class="btn_logo"></img><p2 id="get_user_show_stats_custom_button_text">Custom text</p2></button>`;
+    html += `<button class="form-control btn" name="get_user_show_stats_custom_button" id="get_user_show_stats_custom_button" data-action="toggle_hidden_form" data-target="get_user_show_stats_custom"><img src="${root}/assets/tweak.svg" class="btn_logo"></img><p2 id="get_user_show_stats_custom_button_text">Custom text</p2></button>`;
     html += '</div>';
 
     html += '<div class="form-group newline">';
@@ -625,7 +625,7 @@ function loadAdminPage() {
         
             html += '<div class="form-group">';
             html += '<label for="get_user_music_stats_top_track" title="Custom title of the list of top track (singular).">Title of top track list:<br>';
-            html += '<input type="text" class="form-control" id="get_user_music_stats_top_track" value="' + get_user_music_stats_top_track + '" autocomplete="off" placeholder="" required /><br>';
+            html += '<input type="text" class="form-control" id="get_user_music_stats_top_track" value="' + escapeHtml(get_user_music_stats_top_track) + '" autocomplete="off" placeholder="" required /><br>';
             html += '</div>';
 
         html += '</div>';
@@ -634,17 +634,17 @@ function loadAdminPage() {
 
             html += '<div class="form-group">';
             html += '<label for="get_user_music_stats_top_track_plural" title="Custom title of the list of top tracks (plural).">Title of top tracks list:<br>';
-            html += '<input type="text" class="form-control" id="get_user_music_stats_top_track_plural" value="' + get_user_music_stats_top_track_plural + '" autocomplete="off" placeholder="" required /><br>';
+            html += '<input type="text" class="form-control" id="get_user_music_stats_top_track_plural" value="' + escapeHtml(get_user_music_stats_top_track_plural) + '" autocomplete="off" placeholder="" required /><br>';
             html += '</div>';
 
             html += '<div class="form-group">';
             html += '<label for="get_user_music_stats_top_album_plural" title="Custom title of the list of top albums (plural).">Title of top albums list:<br>';
-            html += '<input type="text" class="form-control" id="get_user_music_stats_top_album_plural" value="' + get_user_music_stats_top_album_plural + '" autocomplete="off" placeholder="" required /><br>';
+            html += '<input type="text" class="form-control" id="get_user_music_stats_top_album_plural" value="' + escapeHtml(get_user_music_stats_top_album_plural) + '" autocomplete="off" placeholder="" required /><br>';
             html += '</div>';
 
             html += '<div class="form-group">';
             html += '<label for="get_user_music_stats_top_artist_plural" title="Custom title of the list of top artists (plural).">Title of top artists list:<br>';
-            html += '<input type="text" class="form-control" id="get_user_music_stats_top_artist_plural" value="' + get_user_music_stats_top_artist_plural + '" autocomplete="off" placeholder="" required /><br>';
+            html += '<input type="text" class="form-control" id="get_user_music_stats_top_artist_plural" value="' + escapeHtml(get_user_music_stats_top_artist_plural) + '" autocomplete="off" placeholder="" required /><br>';
             html += '</div>';
         
         html += '</div>';
@@ -680,7 +680,7 @@ function loadAdminPage() {
     html += '</div>';
 
     html += '<div class="form-group newline">';
-    html += `<button class="form-control btn" name="get_user_music_stats_custom_button" id="get_user_music_stats_custom_button" onclick="toggle_hidden_form(\'get_user_music_stats_custom\')"><img src="${root}/assets/tweak.svg" class="btn_logo"></img><p2 id="get_user_music_stats_custom_button_text">Custom text</p2></button>`;
+    html += `<button class="form-control btn" name="get_user_music_stats_custom_button" id="get_user_music_stats_custom_button" data-action="toggle_hidden_form" data-target="get_user_music_stats_custom"><img src="${root}/assets/tweak.svg" class="btn_logo"></img><p2 id="get_user_music_stats_custom_button_text">Custom text</p2></button>`;
     html += '</div>';
 
     html += '<div class="form-group newline">';
@@ -760,22 +760,22 @@ function loadAdminPage() {
 
             html += '<div class="form-group">';
             html += '<label for="get_year_stats_movies_title" title="Custom title of the list of top movies.">Title of top movies list:<br>';
-            html += '<input type="text" class="form-control" id="get_year_stats_movies_title" value="' + get_year_stats_movies_title + '" autocomplete="off" placeholder="" required /><br>';
+            html += '<input type="text" class="form-control" id="get_year_stats_movies_title" value="' + escapeHtml(get_year_stats_movies_title) + '" autocomplete="off" placeholder="" required /><br>';
             html += '</div>';
 
             html += '<div class="form-group">';
             html += '<label for="get_year_stats_shows_title" title="Custom title of the list of top shows.">Title of top shows list:<br>';
-            html += '<input type="text" class="form-control" id="get_year_stats_shows_title" value="' + get_year_stats_shows_title + '" autocomplete="off" placeholder="" required /><br>';
+            html += '<input type="text" class="form-control" id="get_year_stats_shows_title" value="' + escapeHtml(get_year_stats_shows_title) + '" autocomplete="off" placeholder="" required /><br>';
             html += '</div>';
 
             html += '<div class="form-group">';
             html += '<label for="get_year_stats_music_title" title="Custom title of the list of top artists.">Title of top artists list:<br>';
-            html += '<input type="text" class="form-control" id="get_year_stats_music_title" value="' + get_year_stats_music_title + '" autocomplete="off" placeholder="" required /><br>';
+            html += '<input type="text" class="form-control" id="get_year_stats_music_title" value="' + escapeHtml(get_year_stats_music_title) + '" autocomplete="off" placeholder="" required /><br>';
             html += '</div>';
 
             html += '<div class="form-group">';
             html += '<label for="get_year_stats_leaderboard_title" title="Custom title of the list of top users.">Title of top users list:<br>';
-            html += '<input type="text" class="form-control" id="get_year_stats_leaderboard_title" value="' + get_year_stats_leaderboard_title + '" autocomplete="off" placeholder="" required /><br>';
+            html += '<input type="text" class="form-control" id="get_year_stats_leaderboard_title" value="' + escapeHtml(get_year_stats_leaderboard_title) + '" autocomplete="off" placeholder="" required /><br>';
             html += '</div>';
         
         html += '</div>';
@@ -807,7 +807,7 @@ function loadAdminPage() {
     html += '</div>';
 
     html += '<div class="form-group newline">';
-    html += `<button class="form-control btn" name="get_year_stats_custom_button" id="get_year_stats_custom_button" onclick="toggle_hidden_form(\'get_year_stats_custom\')"><img src="${root}/assets/tweak.svg" class="btn_logo"></img><p2 id="get_year_stats_custom_button_text">Custom text</p2></button>`;
+    html += `<button class="form-control btn" name="get_year_stats_custom_button" id="get_year_stats_custom_button" data-action="toggle_hidden_form" data-target="get_year_stats_custom"><img src="${root}/assets/tweak.svg" class="btn_logo"></img><p2 id="get_year_stats_custom_button_text">Custom text</p2></button>`;
     html += '</div>';
 
     html += '<div class="form-group newline">';
@@ -834,7 +834,7 @@ function loadAdminPage() {
         
             html += '<div class="form-group">';
             html += '<label for="wrapperr_and" title="Word alternative for when \'and\' appears.">Alternative for \'and\':<br>';
-            html += '<input type="text" class="form-control" id="wrapperr_and" value="' + wrapperr_and + '" autocomplete="off" placeholder="" required /><br>';
+            html += '<input type="text" class="form-control" id="wrapperr_and" value="' + escapeHtml(wrapperr_and) + '" autocomplete="off" placeholder="" required /><br>';
             html += '</div>';
         
         html += '</div>';
@@ -843,12 +843,12 @@ function loadAdminPage() {
         
             html += '<div class="form-group">';
             html += '<label for="wrapperr_play" title="Word alternative for when \'play\' appears.">Alternative for \'play\':<br>';
-            html += '<input type="text" class="form-control" id="wrapperr_play" value="' + wrapperr_play + '" autocomplete="off" placeholder="" required /><br>';
+            html += '<input type="text" class="form-control" id="wrapperr_play" value="' + escapeHtml(wrapperr_play) + '" autocomplete="off" placeholder="" required /><br>';
             html += '</div>';
 
             html += '<div class="form-group">';
             html += '<label for="wrapperr_play_plural" title="Word alternative for when \'plays\' appears.">Alternative for \'plays\':<br>';
-            html += '<input type="text" class="form-control" id="wrapperr_play_plural" value="' + wrapperr_play_plural + '" autocomplete="off" placeholder="" required /><br>';
+            html += '<input type="text" class="form-control" id="wrapperr_play_plural" value="' + escapeHtml(wrapperr_play_plural) + '" autocomplete="off" placeholder="" required /><br>';
             html += '</div>';
         
         html += '</div>';
@@ -857,12 +857,12 @@ function loadAdminPage() {
         
             html += '<div class="form-group">';
             html += '<label for="wrapperr_day" title="Word alternative for when \'day\' appears.">Alternative for \'day\':<br>';
-            html += '<input type="text" class="form-control" id="wrapperr_day" value="' + wrapperr_day + '" autocomplete="off" placeholder="" required /><br>';
+            html += '<input type="text" class="form-control" id="wrapperr_day" value="' + escapeHtml(wrapperr_day) + '" autocomplete="off" placeholder="" required /><br>';
             html += '</div>';
 
             html += '<div class="form-group">';
             html += '<label for="wrapperr_day_plural" title="Word alternative for when \'days\' appears.">Alternative for \'days\':<br>';
-            html += '<input type="text" class="form-control" id="wrapperr_day_plural" value="' + wrapperr_day_plural + '" autocomplete="off" placeholder="" required /><br>';
+            html += '<input type="text" class="form-control" id="wrapperr_day_plural" value="' + escapeHtml(wrapperr_day_plural) + '" autocomplete="off" placeholder="" required /><br>';
             html += '</div>';
         
         html += '</div>';
@@ -871,12 +871,12 @@ function loadAdminPage() {
         
             html += '<div class="form-group">';
             html += '<label for="wrapperr_hour" title="Word alternative for when \'hour\' appears.">Alternative for \'hour\':<br>';
-            html += '<input type="text" class="form-control" id="wrapperr_hour" value="' + wrapperr_hour + '" autocomplete="off" placeholder="" required /><br>';
+            html += '<input type="text" class="form-control" id="wrapperr_hour" value="' + escapeHtml(wrapperr_hour) + '" autocomplete="off" placeholder="" required /><br>';
             html += '</div>';
 
             html += '<div class="form-group">';
             html += '<label for="wrapperr_hour_plural" title="Word alternative for when \'hours\' appears.">Alternative for \'hours\':<br>';
-            html += '<input type="text" class="form-control" id="wrapperr_hour_plural" value="' + wrapperr_hour_plural + '" autocomplete="off" placeholder="" required /><br>';
+            html += '<input type="text" class="form-control" id="wrapperr_hour_plural" value="' + escapeHtml(wrapperr_hour_plural) + '" autocomplete="off" placeholder="" required /><br>';
             html += '</div>';
         
         html += '</div>';
@@ -885,12 +885,12 @@ function loadAdminPage() {
         
             html += '<div class="form-group">';
             html += '<label for="wrapperr_minute" title="Word alternative for when \'minute\' appears.">Alternative for \'minute\':<br>';
-            html += '<input type="text" class="form-control" id="wrapperr_minute" value="' + wrapperr_minute + '" autocomplete="off" placeholder="" required /><br>';
+            html += '<input type="text" class="form-control" id="wrapperr_minute" value="' + escapeHtml(wrapperr_minute) + '" autocomplete="off" placeholder="" required /><br>';
             html += '</div>';
 
             html += '<div class="form-group">';
             html += '<label for="wrapperr_minute_plural" title="Word alternative for when \'minutes\' appears.">Alternative for \'minutes\':<br>';
-            html += '<input type="text" class="form-control" id="wrapperr_minute_plural" value="' + wrapperr_minute_plural + '" autocomplete="off" placeholder="" required /><br>';
+            html += '<input type="text" class="form-control" id="wrapperr_minute_plural" value="' + escapeHtml(wrapperr_minute_plural) + '" autocomplete="off" placeholder="" required /><br>';
             html += '</div>';
         
         html += '</div>';
@@ -899,12 +899,12 @@ function loadAdminPage() {
         
             html += '<div class="form-group">';
             html += '<label for="wrapperr_second" title="Word alternative for when \'second\' appears.">Alternative for \'second\':<br>';
-            html += '<input type="text" class="form-control" id="wrapperr_second" value="' + wrapperr_second + '" autocomplete="off" placeholder="" required /><br>';
+            html += '<input type="text" class="form-control" id="wrapperr_second" value="' + escapeHtml(wrapperr_second) + '" autocomplete="off" placeholder="" required /><br>';
             html += '</div>';
 
             html += '<div class="form-group">';
             html += '<label for="wrapperr_second_plural" title="Word alternative for when \'seconds\' appears.">Alternative for \'seconds\':<br>';
-            html += '<input type="text" class="form-control" id="wrapperr_second_plural" value="' + wrapperr_second_plural + '" autocomplete="off" placeholder="" required /><br>';
+            html += '<input type="text" class="form-control" id="wrapperr_second_plural" value="' + escapeHtml(wrapperr_second_plural) + '" autocomplete="off" placeholder="" required /><br>';
             html += '</div>';
         
         html += '</div>';
@@ -913,12 +913,12 @@ function loadAdminPage() {
         
             html += '<div class="form-group">';
             html += '<label for="wrapperr_sort_plays" title="Text alternative for \'Sort by plays\' button.">\'Sort by plays\' alternative:<br>';
-            html += '<input type="text" class="form-control" id="wrapperr_sort_plays" value="' + wrapperr_sort_plays + '" autocomplete="off" placeholder="" required /><br>';
+            html += '<input type="text" class="form-control" id="wrapperr_sort_plays" value="' + escapeHtml(wrapperr_sort_plays) + '" autocomplete="off" placeholder="" required /><br>';
             html += '</div>';
 
             html += '<div class="form-group">';
             html += '<label for="wrapperr_sort_duration" title="Text alternative for \'Sort by duration\' button.">\'Sort by duration\' alternative:<br>';
-            html += '<input type="text" class="form-control" id="wrapperr_sort_duration" value="' + wrapperr_sort_duration + '" autocomplete="off" placeholder="" required /><br>';
+            html += '<input type="text" class="form-control" id="wrapperr_sort_duration" value="' + escapeHtml(wrapperr_sort_duration) + '" autocomplete="off" placeholder="" required /><br>';
             html += '</div>';
         
         html += '</div>';
@@ -926,7 +926,7 @@ function loadAdminPage() {
     html += '</div>';
 
     html += '<div class="form-group newline">';
-    html += `<button class="form-control btn" name="wrapperr_language_button" id="get_user_show_stats_custom_button" onclick="toggle_hidden_form(\'wrapperr_language\')"><img src="${root}/assets/tweak.svg" class="btn_logo"></img><p2 id="wrapperr_language_button_text">Custom language</p2></button>`;
+    html += `<button class="form-control btn" name="wrapperr_language_button" id="get_user_show_stats_custom_button" data-action="toggle_hidden_form" data-target="wrapperr_language"><img src="${root}/assets/tweak.svg" class="btn_logo"></img><p2 id="wrapperr_language_button_text">Custom language</p2></button>`;
     html += '</div>';
 
     html += '<div class="form-group newline">';
@@ -948,7 +948,7 @@ function loadAdminPage() {
     html += '</div>';
 
     html += '<div class="form-group newline">';
-    html += `<button type="submit" class="form-control btn" onclick="set_wrapperr_customization_call();" id="set_wrapperr_customization_form_button"><img src="${root}/assets/done.svg" class="btn_logo"></img><p2 id="set_wrapperr_customization_form_button_text">Save</p2></button>`;
+    html += `<button type="submit" class="form-control btn" data-action="set_wrapperr_customization_call" id="set_wrapperr_customization_form_button"><img src="${root}/assets/done.svg" class="btn_logo"></img><p2 id="set_wrapperr_customization_form_button_text">Save</p2></button>`;
     html += '</div>';
 
     html += '</form>';
@@ -1343,7 +1343,10 @@ function set_wrapperr_customization_call() {
     xhttp.withCredentials = true;
     xhttp.open("post", api_url + "set/config");
     xhttp.setRequestHeader("Content-Type", "application/json;charset=UTF-8");
-    xhttp.setRequestHeader("Authorization", cookie);
     xhttp.send(wrapperr_customization_data);
     return;
 }
+
+registerActions({
+    set_wrapperr_customization_call: function() { set_wrapperr_customization_call(); }
+});

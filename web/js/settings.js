@@ -2,14 +2,14 @@ function loadAdminPage() {
     topFunction();
 
     var html = '<div class="form-group newline">';
-    html += `<button class="form-control btn" name="admin_menu_return_button" id="admin_menu_return_button" onclick="AdminPageRedirect();"><img src="${root}/assets/trash.svg" class="btn_logo"></img><p2 id="admin_menu_return_button_text">Return</p2></button>`;
+    html += `<button class="form-control btn" name="admin_menu_return_button" id="admin_menu_return_button" data-action="AdminPageRedirect"><img src="${root}/assets/trash.svg" class="btn_logo"></img><p2 id="admin_menu_return_button_text">Return</p2></button>`;
     html += '</div>';
 
     html += '<div class="form-group newline">';
     html += '<hr>';
     html += '</div>';
 
-    html += '<form id="wrapperr_settings_form" onsubmit="return false;">'
+    html += '<form id="wrapperr_settings_form">'
 
     var wrapped_start_obj = new Date(wrapped_start);
     var temp_date = wrapped_start_obj.toLocaleString("sv-SE", {
@@ -27,7 +27,7 @@ function loadAdminPage() {
 
     html += '<div class="form-group">';
     html += '<label for="wrapped_dynamic" title="Whether the time frame is static or dynamic.">Dynamic time frame:<br>';
-    html += '<input type="checkbox" class="form-control" id="wrapped_dynamic" onclick="toggleWrappedPeriod();" ';
+    html += '<input type="checkbox" class="form-control" id="wrapped_dynamic" data-action="toggleWrappedPeriod" ';
     if(wrapped_dynamic) {
         html += 'checked="' + wrapped_dynamic + '" ';
     }
@@ -41,7 +41,7 @@ function loadAdminPage() {
 
     html += '<div class="form-group">';
     html += '<label for="wrapped_start" title="The start of the period you want wrapped.">Start of wrapped period:<br>';
-    html += '<input type="datetime-local" class="form-control" id="wrapped_start" value="' + temp_date + '" required /><br>';
+    html += '<input type="datetime-local" class="form-control" id="wrapped_start" value="' + escapeHtml(temp_date) + '" required /><br>';
     html += '</div>';
 
     var wrapped_end_obj = new Date(wrapped_end);
@@ -56,7 +56,7 @@ function loadAdminPage() {
 
     html += '<div class="form-group">';
     html += '<label for="wrapped_end" title="The end of your wrapped period. All data until this point is viable.">End of wrapped period:<br>';
-    html += '<input type="datetime-local" class="form-control" id="wrapped_end" value="' + temp_date + '" required /></label>';
+    html += '<input type="datetime-local" class="form-control" id="wrapped_end" value="' + escapeHtml(temp_date) + '" required /></label>';
     html += '</div>';
 
     html += '</div>';
@@ -65,7 +65,7 @@ function loadAdminPage() {
 
     html += '<div class="form-group">';
     html += '<label for="wrapped_dynamic_days" title="How many days into the past should be included in the time period?">Days in the past to include:<br>';
-    html += '<input type="number" class="form-control" id="wrapped_dynamic_days" value="' + wrapped_dynamic_days + '" required /></label>';
+    html += '<input type="number" class="form-control" id="wrapped_dynamic_days" value="' + escapeHtml(wrapped_dynamic_days) + '" required /></label>';
     html += '</div>';
 
     html += '</div>';
@@ -76,23 +76,28 @@ function loadAdminPage() {
 
     html += '<div class="form-group">';
     html += '<label for="timezone" title="The timezone the data is located in, like \'Europe/Oslo\'. Type it exactly as it is specified in the IANA Time Zone database.">Timezone: <a href="https://en.wikipedia.org/wiki/List_of_tz_database_time_zones" target="_blank">(List)</a></label>';
-    html += '<input type="text" list="timezones" class="form-control" id="timezone" value="' + timezone + '" autocomplete="off" placeholder="" required /><br>';
+    html += '<input type="text" list="timezones" class="form-control" id="timezone" value="' + escapeHtml(timezone) + '" autocomplete="off" placeholder="" required /><br>';
     html += '<datalist id="timezones"></datalist>'
     html += '</div>';
 
     html += '<div class="form-group">';
     html += '<label for="application_name_str" title="Title of application shown on the pages. Replaces Wrapperr.">Application Name: (Optional)</label>';
-    html += '<input type="text" class="form-control" id="application_name_str" value="' + application_name_str + '" autocomplete="off" placeholder=""/><br>';
+    html += '<input type="text" class="form-control" id="application_name_str" value="' + escapeHtml(application_name_str) + '" autocomplete="off" placeholder=""/><br>';
     html += '</div>';
 
     html += '<div class="form-group">';
     html += '<label for="application_url_str" title="The domain/URL for Wrapperr. For example \'https://wrapperr-is-cool.example\'.">Wrapperr URL: (Optional)</label>';
-    html += '<input type="text" class="form-control" id="application_url_str" value="' + application_url_str + '" autocomplete="off" placeholder=""/><br>';
+    html += '<input type="text" class="form-control" id="application_url_str" value="' + escapeHtml(application_url_str) + '" autocomplete="off" placeholder=""/><br>';
     html += '</div>';
 
     html += '<div class="form-group">';
     html += '<label for="wrapperr_root" title="Subfolder for Wrapperr, no slashes needed at the beginning or end. It is the folder accessed after the main IP/domain. For example: \'mycooldomain.com/wrapperr\' would mean you enter \'wrapperr\' here.">Wrapperr URL Base: (Optional)</label>';
-    html += '<input type="text" class="form-control" id="wrapperr_root" value="' + wrapperr_root + '" autocomplete="off" placeholder=""/><br>';
+    html += '<input type="text" class="form-control" id="wrapperr_root" value="' + escapeHtml(wrapperr_root) + '" autocomplete="off" placeholder=""/><br>';
+    html += '</div>';
+
+    html += '<div class="form-group newline">';
+    html += '<label for="trusted_proxies" title="Comma-separated IP addresses or CIDR ranges of the reverse proxies in front of Wrapperr. Only these may set X-Forwarded-For and X-Forwarded-Proto, which give the client IP for logs and the login limit, and tell Wrapperr the site is served over HTTPS. Leave empty when Wrapperr is not behind a proxy. Requires a Wrapperr restart.">Trusted reverse proxies: (Optional, requires restart)</label>';
+    html += '<input type="text" class="form-control" id="trusted_proxies" value="' + escapeHtml(trusted_proxies) + '" autocomplete="off" placeholder="e.g. 172.18.0.0/16"/><br>';
     html += '</div>';
 
     html += '<div class="form-group newline">';
@@ -117,7 +122,7 @@ function loadAdminPage() {
     html += '</div>';
 
     html += '<div class="form-group">';
-    html += '<label for="basic_auth" title="Whether the admin can login in using the HTTP Basic standard.">Use Basic Auth:<br>';
+    html += '<label for="basic_auth" title="Use the browser\'s login prompt (HTTP Basic) for the admin login instead of the login form. MFA still applies.">Use Basic Auth:<br>';
     html += '<input type="checkbox" class="form-control" id="basic_auth" ';
     if(basic_auth) {
         html += 'checked="' + basic_auth + '" ';
@@ -175,7 +180,7 @@ function loadAdminPage() {
     html += '</div>';
 
     html += '<div class="form-group newline">';
-    html += `<button type="submit" class="form-control btn" onclick="set_wrapperr_settings_call();" id="set_wrapperr_settings_form_button"><img src="${root}/assets/done.svg" class="btn_logo"></img><p2 id="set_wrapperr_settings_form_button_text">Save</p2></button>`;
+    html += `<button type="submit" class="form-control btn" data-action="set_wrapperr_settings_call" id="set_wrapperr_settings_form_button"><img src="${root}/assets/done.svg" class="btn_logo"></img><p2 id="set_wrapperr_settings_form_button_text">Save</p2></button>`;
     html += '</div>';
 
     html += '</form>';
@@ -203,6 +208,7 @@ function set_wrapperr_settings_call() {
     plex_auth = document.getElementById('plex_auth').checked;
     basic_auth = document.getElementById('basic_auth').checked;
     wrapperr_root = document.getElementById('wrapperr_root').value;
+    trusted_proxies = document.getElementById('trusted_proxies').value.trim();
     application_name_str = document.getElementById('application_name_str').value;
     application_url_str = document.getElementById('application_url_str').value;
     create_share_links = document.getElementById('create_share_links').checked;
@@ -284,7 +290,8 @@ function set_wrapperr_settings_call() {
             "wrapped_end" : Math.round(wrapped_end.getTime() / 1000),
             "wrapped_dynamic" : wrapped_dynamic,
             "wrapped_dynamic_days" : parseInt(wrapped_dynamic_days),
-            "winter_theme" : winter_theme
+            "winter_theme" : winter_theme,
+            "trusted_proxies" : trusted_proxies
         }
     };
 
@@ -317,7 +324,6 @@ function set_wrapperr_settings_call() {
     xhttp.withCredentials = true;
     xhttp.open("post", api_url + "set/config");
     xhttp.setRequestHeader("Content-Type", "application/json;charset=UTF-8");
-    xhttp.setRequestHeader("Authorization", cookie);
     xhttp.send(wrapperr_settings_data);
     return;
 }
@@ -346,7 +352,6 @@ function getTimezones() {
     xhttp.withCredentials = true;
     xhttp.open("post", api_url + "get/timezones");
     xhttp.setRequestHeader("Content-Type", "application/json;charset=UTF-8");
-    xhttp.setRequestHeader("Authorization", cookie);
     xhttp.send();
     return;
 }
@@ -386,3 +391,8 @@ function toggleWrappedPeriod() {
         wrapped_static.classList.add("static-enabled")
     }
 }
+
+registerActions({
+    set_wrapperr_settings_call: function() { set_wrapperr_settings_call(); },
+    toggleWrappedPeriod: function() { toggleWrappedPeriod(); }
+});

@@ -1,7 +1,7 @@
 function loadAdminPage() {
 
     var html = '<div class="form-group newline">';
-    html += `<button class="form-control btn" name="admin_menu_return_button" id="admin_menu_return_button" onclick="AdminPageRedirect();"><img src="${root}/assets/trash.svg" class="btn_logo"></img><p2 id="admin_menu_return_button_text">Return</p2></button>`;
+    html += `<button class="form-control btn" name="admin_menu_return_button" id="admin_menu_return_button" data-action="AdminPageRedirect"><img src="${root}/assets/trash.svg" class="btn_logo"></img><p2 id="admin_menu_return_button_text">Return</p2></button>`;
     html += '</div>';
 
     html += '<div class="form-group newline">';
@@ -9,7 +9,7 @@ function loadAdminPage() {
     html += '</div>';
 
     html += `
-        <form id='stats_form' class='form' onsubmit='return false' action="" method="post">
+        <form id='stats_form' class='form' action="" method="post">
 
             <div class='form-group newline'>
                 <h3>
@@ -36,7 +36,7 @@ function loadAdminPage() {
             </div>
 
             <div class="form-group newline">
-                <button class="form-control btn" name="log_button" id="log_button" onclick="get_log();" style="opacity: 0.5;" disabled><img src="${root}/assets/synchronize.svg" class="btn_logo"></img><p2 id="cache_button_text">Refresh</p2></button>
+                <button class="form-control btn" name="log_button" id="log_button" data-action="get_log" style="opacity: 0.5;" disabled><img src="${root}/assets/synchronize.svg" class="btn_logo"></img><p2 id="cache_button_text">Refresh</p2></button>
             </div>
 
         </form>
@@ -83,7 +83,6 @@ function get_log() {
     xhttp.withCredentials = true;
     xhttp.open("post", api_url + "get/log", );
     xhttp.setRequestHeader("Content-Type", "application/json;charset=UTF-8");
-    xhttp.setRequestHeader("Authorization", cookie);
     xhttp.send(log_data_data);
     return;
 }
@@ -124,3 +123,7 @@ function log_form(log_lines_array, limit) {
     var log_results = document.getElementById("log_results");
     log_results.scrollTop = log_results.scrollHeight;
 }
+
+registerActions({
+    get_log: function() { get_log(); }
+});

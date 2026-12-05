@@ -97,15 +97,18 @@ func TestPosterReferencesFromStatisticsDownloadAndAreKnown(t *testing.T) {
 	show := PosterReference{ServerHash: hash, RatingKey: 7300, ThumbPath: "/library/metadata/7300/thumb/1700000001"}
 	// The longest-episode card pairs the show's rating key with the season's
 	// thumb, so the two IDs legitimately differ.
-	episode := PosterReference{ServerHash: hash, RatingKey: 7200, ThumbPath: "/library/metadata/7201/thumb/1700000002"}
+	episode := PosterReference{ServerHash: hash, RatingKey: 7300, ThumbPath: "/library/metadata/7301/thumb/1700000002"}
 
 	EnqueuePosters([]PosterReference{movie, show, episode}, []models.TautulliConfig{config}, 30)
 
-	for _, ref := range []PosterReference{movie, show, episode} {
+	// Files are named after the thumb's metadata ID, so the show's poster and
+	// the season thumb under the same rating key are two files.
+	files := map[PosterReference]string{movie: "7101.jpg", show: "7300.jpg", episode: "7301.jpg"}
+	for ref, name := range files {
 		if !IsKnownPosterReference(ref) {
 			t.Errorf("server-produced reference %+v is not known", ref)
 		}
-		waitForPoster(t, filepath.Join(dir, hash, fmt.Sprintf("%d.jpg", ref.RatingKey)), "IMG:"+ref.ThumbPath)
+		waitForPoster(t, filepath.Join(dir, hash, name), "IMG:"+ref.ThumbPath)
 	}
 	waitForQueueIdle(t)
 }
@@ -157,28 +160,34 @@ func TestExtractKeepsReferencesSharingARatingKey(t *testing.T) {
 	}
 }
 
-func TestSharedPosterReferencesOnlySelfConsistent(t *testing.T) {
+func TestSharedPosterReferencesNeedAValidThumb(t *testing.T) {
 	useKnownPosterRefs(t)
 	hash := "abcdef0123456789"
 
 	var reply models.WrapperrStatisticsReply
 	movie := models.TautulliEntry{TautulliServerHash: hash, RatingKey: 9101, Thumb: "/library/metadata/9101/thumb/1700000000"}
 	forged := models.TautulliEntry{TautulliServerHash: hash, RatingKey: 9102, Thumb: "/library/metadata/9555/thumb"}
-	reply.User.UserMovies.Data.MoviesDuration = []models.TautulliEntry{movie, forged}
+	invalid := models.TautulliEntry{TautulliServerHash: hash, RatingKey: 9103, Thumb: "/library/parts/9103/file.mkv"}
+	reply.User.UserMovies.Data.MoviesDuration = []models.TautulliEntry{movie, forged, invalid}
 	reply.User.UserShows.Data.EpisodeDurationLongest.TautulliServerHash = hash
 	reply.User.UserShows.Data.EpisodeDurationLongest.RatingKey = 9200
 	reply.User.UserShows.Data.EpisodeDurationLongest.Thumb = "/library/metadata/9201/thumb"
 
 	RegisterSharedPosterReferences(reply)
 
+	// A file is named after its own thumb, so even a thumb of another title
+	// only stores that title's image under that title's name.
 	if !IsKnownPosterReference(PosterReference{ServerHash: hash, RatingKey: 9101, ThumbPath: movie.Thumb}) {
-		t.Error("self-consistent share link reference is not known")
+		t.Error("share link reference is not known")
 	}
-	if IsKnownPosterReference(PosterReference{ServerHash: hash, RatingKey: 9102, ThumbPath: forged.Thumb}) {
-		t.Error("share link reference with another title's thumb is known")
+	if !IsKnownPosterReference(PosterReference{ServerHash: hash, RatingKey: 9102, ThumbPath: forged.Thumb}) {
+		t.Error("share link reference with another title's thumb is not known")
 	}
-	if IsKnownPosterReference(PosterReference{ServerHash: hash, RatingKey: 9200, ThumbPath: "/library/metadata/9201/thumb"}) {
-		t.Error("share link reference with a mismatched thumb is known")
+	if !IsKnownPosterReference(PosterReference{ServerHash: hash, RatingKey: 9200, ThumbPath: "/library/metadata/9201/thumb"}) {
+		t.Error("longest-episode share link reference is not known")
+	}
+	if IsKnownPosterReference(PosterReference{ServerHash: hash, RatingKey: 9103, ThumbPath: invalid.Thumb}) {
+		t.Error("share link reference with an invalid thumb path is known")
 	}
 }
 

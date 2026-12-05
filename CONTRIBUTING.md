@@ -93,9 +93,17 @@ must be LF, because they run inside Linux containers.
 
 - Vanilla JS and HTML templates, no build step. Keep it that way unless agreed otherwise.
 - **Never put untrusted data into `innerHTML`.** Use `textContent`, or
-  `escapeHtml()` (`web/js/get_stats.js`) when building markup. Untrusted means
+  `escapeHtml()` (`web/js/functions.js`) when building markup. Untrusted means
   anything from Tautulli, Plex, users or config text. Much of the older code
   builds HTML strings directly. Fix that when you touch it.
+- **No inline script.** The Content-Security-Policy (`middlewares/headers.go`)
+  only runs script files, so `<script>` blocks, `onclick=`/`onsubmit=` and other
+  `on*` attributes, and `javascript:` URLs do nothing. Give the element a
+  `data-action` (or a form a `data-submit`) and register the function with
+  `registerActions` (`web/js/functions.js`), passing arguments in `data-*`
+  attributes.
+- Sessions live in HttpOnly cookies set by the server. Page scripts never read
+  or send the token; same-origin requests carry the cookie by themselves.
 - `camelCase` for new functions and variables (older code uses `snake_case`).
 - Shared helpers go in `web/js/functions.js` instead of being copied between pages.
 - After UI changes, check them with `docker-test/ui.sh check` and look at the screenshots.
@@ -147,8 +155,13 @@ disk, so these rules come from real advisories:
 - Validate path segments from requests against an allowlist regex *and* check
   that the resolved path stays inside its base directory (see `routes/open.go`
   poster/share-link handlers, and `files.GetPosterPath`).
-- HTTP Basic is single-factor: never accept it while MFA is enrolled. Register
-  `middlewares.AdminAuthRateLimit` on any new route that checks credentials.
+- Routes authenticate with `middlewares.SessionAuthorization` (session cookie,
+  or a Bearer header for API clients), never by reading `Authorization` or the
+  cookie directly. HTTP Basic is only accepted by the admin login, which also
+  asks for the MFA code. Register `middlewares.AdminAuthRateLimit` on any new
+  route that checks a password.
+- Client IPs come from `context.ClientIP()`, which honours forwarding headers
+  only from `trusted_proxies`.
 - Don't follow redirects from upstream services, and don't echo their responses to clients.
 - Escape all untrusted output in the front end.
 - The harness has hostile scenarios for checking these: `docker-test/scenario.sh`

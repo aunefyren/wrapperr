@@ -19,15 +19,14 @@ func TestConfigConcurrentReadWrite(t *testing.T) {
 	dir := t.TempDir()
 
 	// Point the package paths at temp files for the duration of the test.
-	origConfig, origDefault := config_path, default_config_path
+	origConfig := config_path
 	origCache := configCache
 	t.Cleanup(func() {
-		config_path, default_config_path = origConfig, origDefault
+		config_path = origConfig
 		configCache = origCache
 	})
 
 	config_path = filepath.Join(dir, "config.json")
-	default_config_path, _ = filepath.Abs("./configDefault.json")
 	configCache = nil
 
 	// Seed a configured config with a Tautulli API key that must survive.

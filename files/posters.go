@@ -84,8 +84,9 @@ func InitializePosterDirectories(config models.WrapperrConfig) error {
 
 // DownloadPoster downloads a single poster from Tautulli's pms_image_proxy endpoint
 func DownloadPoster(tautulliConfig models.TautulliConfig, thumbPath string, ratingKey int) (string, error) {
-	if thumbPath == "" {
-		return "", errors.New("empty thumb path")
+	filename, err := posterFileName(thumbPath)
+	if err != nil {
+		return "", err
 	}
 
 	// Build Tautulli base URL
@@ -141,9 +142,8 @@ func DownloadPoster(tautulliConfig models.TautulliConfig, thumbPath string, rati
 		return "", fmt.Errorf("received non-200 status: %d", resp.StatusCode)
 	}
 
-	// Generate filename and path
+	// Generate the path
 	serverHash := GetTautulliServerHash(tautulliConfig)
-	filename := fmt.Sprintf("%d.jpg", ratingKey)
 	serverDir := filepath.Join(posters_base_path, serverHash)
 	posterPath := filepath.Join(serverDir, filename)
 
@@ -181,10 +181,25 @@ func DownloadPoster(tautulliConfig models.TautulliConfig, thumbPath string, rati
 	return posterPath, nil
 }
 
-// PosterExists checks if poster exists and is not expired
-func PosterExists(tautulliConfig models.TautulliConfig, ratingKey int, maxAgeDays int) (bool, string) {
+// posterFileName names the cached file after the image itself: the metadata ID
+// in the thumb path. Naming it after the rating key let two images share one
+// file, since a show's own poster and the season or episode thumb used by its
+// longest-episode card both belong to the show's rating key.
+func posterFileName(thumbPath string) (string, error) {
+	id, ok := thumbMetadataID(thumbPath)
+	if !ok {
+		return "", errors.New("invalid thumb path")
+	}
+	return fmt.Sprintf("%d.jpg", id), nil
+}
+
+// PosterExists checks if the poster for a thumb path exists and is not expired
+func PosterExists(tautulliConfig models.TautulliConfig, thumbPath string, maxAgeDays int) (bool, string) {
+	filename, err := posterFileName(thumbPath)
+	if err != nil {
+		return false, ""
+	}
 	serverHash := GetTautulliServerHash(tautulliConfig)
-	filename := fmt.Sprintf("%d.jpg", ratingKey)
 	posterPath := filepath.Join(posters_base_path, serverHash, filename)
 
 	info, err := os.Stat(posterPath)
@@ -196,7 +211,7 @@ func PosterExists(tautulliConfig models.TautulliConfig, ratingKey int, maxAgeDay
 	if maxAgeDays > 0 {
 		ageThreshold := time.Now().AddDate(0, 0, -maxAgeDays)
 		if info.ModTime().Before(ageThreshold) {
-			log.Printf("[Posters] Poster expired for rating_key %d (age: %v)", ratingKey, time.Since(info.ModTime()))
+			log.Printf("[Posters] Poster expired for %s (age: %v)", filename, time.Since(info.ModTime()))
 			return false, posterPath // Exists but expired
 		}
 	}
@@ -243,6 +258,9 @@ func CleanExpiredPosters(maxAgeDays int) error {
 
 	err := filepath.Walk(posters_base_path, func(path string, info os.FileInfo, err error) error {
 		if err != nil {
+			if path == posters_base_path && os.IsNotExist(err) {
+				return nil // nothing cached yet
+			}
 			return err
 		}
 
@@ -306,12 +324,10 @@ type PosterReference struct {
 }
 
 // The on-demand download endpoint is open to anonymous callers (share-link
-// viewers have no session), and the cached file is named after the rating key
-// while its image comes from the thumb path. To stop callers from choosing
-// either freely, the endpoint only accepts references the server itself built
-// from Tautulli data for a statistics page, plus the self-consistent references
-// of a share link being viewed. Those are the only references the web client
-// ever sends back.
+// viewers have no session). So that it cannot be used to make Wrapperr fetch
+// and store arbitrary images, it only accepts references the server itself
+// built from Tautulli data for a statistics page or a share link being viewed.
+// Those are the only references the web client ever sends back.
 //
 // Share link data comes from whoever created the link, so its references are
 // kept in a separate, smaller set: flooding it cannot push out the references
@@ -384,14 +400,14 @@ func thumbMetadataID(thumbPath string) (int, bool) {
 
 // RegisterSharedPosterReferences allows the download endpoint to fetch the
 // posters of a share link being viewed, so they still load after a restart.
-// Share link statistics are supplied by whoever created the link, so only
-// references whose thumb belongs to the same rating key are accepted: they can
-// only ever cache a title's own poster under its own rating key.
+// The cached file is named after the thumb's own metadata ID, so a reference
+// can only ever store an image under that image's name; any valid Tautulli
+// thumb path is accepted.
 func RegisterSharedPosterReferences(reply models.WrapperrStatisticsReply) {
 	refs := ExtractUserPosterReferences(reply)
 	refs = append(refs, ExtractYearPosterReferences(reply)...)
 	for _, ref := range refs {
-		if id, ok := thumbMetadataID(ref.ThumbPath); ok && id == ref.RatingKey {
+		if _, ok := thumbMetadataID(ref.ThumbPath); ok {
 			sharedPosterRefs.add(ref)
 		}
 	}
@@ -586,9 +602,9 @@ func startPosterQueue() {
 
 func posterQueueWorker() {
 	for job := range posterQueue {
-		key := fmt.Sprintf("%s_%d", job.ref.ServerHash, job.ref.RatingKey)
+		key := posterJobKey(job.ref)
 
-		exists, _ := PosterExists(job.config, job.ref.RatingKey, job.maxAgeDays)
+		exists, _ := PosterExists(job.config, job.ref.ThumbPath, job.maxAgeDays)
 		if !exists {
 			if _, err := DownloadPoster(job.config, job.ref.ThumbPath, job.ref.RatingKey); err != nil {
 				log.Printf("[Posters] Failed to download poster for rating_key %d: %v", job.ref.RatingKey, err)
@@ -610,17 +626,26 @@ func posterQueueWorker() {
 	}
 }
 
+// posterJobKey identifies a download by the file it writes.
+func posterJobKey(ref PosterReference) string {
+	filename, _ := posterFileName(ref.ThumbPath)
+	return ref.ServerHash + "_" + filename
+}
+
 // EnqueuePoster schedules a single poster download. Non-blocking: it returns
 // immediately and silently skips posters already cached, already queued, or when
 // the queue is full.
 func EnqueuePoster(config models.TautulliConfig, ref PosterReference, maxAgeDays int) {
-	if ref.ServerHash == "" || ref.RatingKey == 0 || ref.ThumbPath == "" {
+	if ref.ServerHash == "" || ref.RatingKey == 0 {
+		return
+	}
+	if _, ok := thumbMetadataID(ref.ThumbPath); !ok {
 		return
 	}
 
 	startPosterQueue()
 
-	key := fmt.Sprintf("%s_%d", ref.ServerHash, ref.RatingKey)
+	key := posterJobKey(ref)
 
 	posterInflightMu.Lock()
 	if _, busy := posterInflight[key]; busy {

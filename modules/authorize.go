@@ -7,10 +7,12 @@ import (
 
 	"github.com/aunefyren/wrapperr/files"
 	"github.com/aunefyren/wrapperr/models"
-	"github.com/aunefyren/wrapperr/utilities"
 
 	"github.com/golang-jwt/jwt/v5"
 )
+
+// SessionDuration is how long a session JWT, and the cookie holding it, lasts.
+const SessionDuration = 3 * 24 * time.Hour
 
 func ValidateToken(signedToken string, privateKey string) (err error) {
 	token, err := jwt.ParseWithClaims(
@@ -19,6 +21,7 @@ func ValidateToken(signedToken string, privateKey string) (err error) {
 		func(token *jwt.Token) (interface{}, error) {
 			return []byte(privateKey), nil
 		},
+		jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}),
 	)
 	if err != nil {
 		return
@@ -52,6 +55,7 @@ func ParseToken(signedToken string, privateKey string) (*models.Payload, error) 
 		func(token *jwt.Token) (interface{}, error) {
 			return []byte(privateKey), nil
 		},
+		jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}),
 	)
 	if err != nil {
 		return nil, err
@@ -73,6 +77,11 @@ func ParseToken(signedToken string, privateKey string) (*models.Payload, error) 
 		err = errors.New("Token has not begun.")
 		return nil, err
 	}
+
+	claims.AuthToken, err = openPlexToken(privateKey, claims.PlexToken)
+	if err != nil {
+		return nil, err
+	}
 	return claims, nil
 
 }
@@ -87,7 +96,7 @@ func CreateToken(username string, admin bool, authtoken string) (string, error) 
 		return "", errors.New("Failed to load JWT Token settings.")
 	}
 
-	duration := time.Now().Add(time.Hour * 24 * 3)
+	duration := time.Now().Add(SessionDuration)
 
 	token, _, err := CreateTokenTwo(PrivateKey, username, admin, authtoken, duration)
 	if err != nil {
@@ -110,27 +119,13 @@ func CreateTokenTwo(PrivateKey string, username string, admin bool, authtoken st
 		return token, payload, err
 	}
 
+	payload.PlexToken, err = sealPlexToken(PrivateKey, authtoken)
+	if err != nil {
+		return token, payload, err
+	}
+
 	tokenUnsigned := jwt.NewWithClaims(jwt.SigningMethodHS256, payload)
 	token, err = tokenUnsigned.SignedString([]byte(PrivateKey))
 
 	return token, payload, err
-}
-
-func ValidateBasicAuth(username string, password string) (err error) {
-	err = nil
-
-	adminConfig, err := files.GetAdminConfig()
-	if err != nil {
-		log.Println("Failed to load admin settings. Error: " + err.Error())
-		return errors.New("Failed to load admin settings.")
-	}
-
-	passwordValidity := utilities.ComparePasswords(adminConfig.AdminPassword, password)
-
-	if username != adminConfig.AdminUsername || !passwordValidity {
-		return errors.New("Non-valid credentials.")
-	}
-
-	return nil
-
 }
