@@ -1,11 +1,13 @@
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"log"
 	"net/http"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -14,6 +16,7 @@ import (
 	"github.com/aunefyren/wrapperr/files"
 	"github.com/aunefyren/wrapperr/middlewares"
 	"github.com/aunefyren/wrapperr/models"
+	"github.com/aunefyren/wrapperr/modules"
 	"github.com/aunefyren/wrapperr/routes"
 	"github.com/aunefyren/wrapperr/utilities"
 
@@ -319,6 +322,11 @@ func parseFlags(configFile models.WrapperrConfig) (models.WrapperrConfig, error)
 	var winterTheme = flag.String("wintertheme", boolToFlagString(configFile.WinterTheme), "If the winter theme is enabled.")
 	var disableAdminPage = flag.String("disableadminpage", boolToFlagString(configFile.DisableAdminPage), "If the admin web pages are disabled.")
 
+	// Development/testing only: point Plex Auth at another plex.tv-compatible
+	// server (see docker-test/). These are never persisted to config.json.
+	var plexAPIURL = flag.String("plexapiurl", "", "Development only: base URL Wrapperr uses instead of https://plex.tv.")
+	var plexPublicURL = flag.String("plexpublicurl", "", "Development only: base URL the browser uses instead of https://plex.tv (defaults to -plexapiurl).")
+
 	// Parse flags
 	flag.Parse()
 
@@ -327,6 +335,24 @@ func parseFlags(configFile models.WrapperrConfig) (models.WrapperrConfig, error)
 	// way to tell a deliberately-set flag from one left at its config default.
 	provided := map[string]bool{}
 	flag.Visit(func(f *flag.Flag) { provided[f.Name] = true })
+
+	// The Plex endpoint overrides live in memory only, so handle them first and
+	// keep them out of the "should config.json be re-saved" decision below.
+	if provided["plexapiurl"] || provided["plexpublicurl"] {
+		for _, value := range []string{*plexAPIURL, *plexPublicURL} {
+			if value == "" {
+				continue
+			}
+			parsed, err := url.Parse(value)
+			if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
+				return configFile, errors.New("Invalid Plex endpoint override '" + value + "'. Expected an absolute http(s) URL.")
+			}
+		}
+		modules.SetPlexEndpoints(*plexAPIURL, *plexPublicURL)
+		log.Println("WARNING: Plex endpoints overridden (API: " + *plexAPIURL + ", public: " + modules.GetPlexPublicURL() + "). This is meant for local testing only.")
+		delete(provided, "plexapiurl")
+		delete(provided, "plexpublicurl")
+	}
 
 	// Apply each flag only when it was actually provided.
 	if provided["port"] {

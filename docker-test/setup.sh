@@ -1,0 +1,93 @@
+#!/bin/sh
+# Prepares docker-test/ for `docker compose up`. Safe to re-run.
+#
+#   ./setup.sh            username search mode (no Plex login)
+#   ./setup.sh plexauth   Plex Auth mode against the mock plex.tv
+#
+# Writes .env (project name, ports, auth mode) and creates data/.
+set -eu
+cd "$(dirname "$0")"
+
+MODE="${1:-}"
+case "$MODE" in
+	""|search) PLEX_AUTH=false ;;
+	plexauth) PLEX_AUTH=true ;;
+	*) echo "usage: $0 [search|plexauth]" >&2; exit 2 ;;
+esac
+
+# Each git worktree gets its own compose project and port slot, so several
+# checkouts can run side by side.
+if [ -f .env ]; then
+	SLOT=$(sed -n 's/^WR_SLOT=//p' .env)
+fi
+if [ -z "${SLOT:-}" ]; then
+	used=""
+	if git rev-parse --git-dir >/dev/null 2>&1; then
+		for wt in $(git worktree list --porcelain | sed -n 's/^worktree //p'); do
+			[ "$wt" = "$(git rev-parse --show-toplevel)" ] && continue
+			s=$(sed -n 's/^WR_SLOT=//p' "$wt/docker-test/.env" 2>/dev/null || true)
+			[ -n "$s" ] && used="$used $s"
+		done
+	fi
+	SLOT=0
+	while echo " $used " | grep -q " $SLOT "; do SLOT=$((SLOT + 1)); done
+fi
+
+# Ports sit away from Wrapperr's default 8282 so a dev instance started with
+# `go run .` can keep running next to the harness.
+base=$((18280 + 10 * SLOT))
+WR_PORT=$((base + 2)); MOCKT_PORT=$((base + 1)); MOCKP_PORT=$((base + 3))
+
+if command -v ss >/dev/null 2>&1 && ! docker compose ps -q 2>/dev/null | grep -q .; then
+	for port in $WR_PORT $MOCKT_PORT $MOCKP_PORT; do
+		if ss -ltn "sport = :$port" 2>/dev/null | grep -q LISTEN; then
+			echo "WARNING: port $port is already in use; the harness may be unreachable on it." >&2
+		fi
+	done
+fi
+
+WORKTREE=$(basename "$(git rev-parse --show-toplevel 2>/dev/null || dirname "$(pwd)")" | tr -c 'a-zA-Z0-9\n' '-' | tr 'A-Z' 'a-z')
+
+# Host name the browser on this machine uses. With a remote Docker daemon
+# (DOCKER_HOST=tcp://host:port) the published ports live on that host.
+PUBLIC_HOST=localhost
+case "${DOCKER_HOST:-}" in
+	tcp://*) PUBLIC_HOST=$(echo "$DOCKER_HOST" | sed -e 's|^tcp://||' -e 's|:.*$||') ;;
+esac
+
+# Rootless Docker maps container root to the invoking user, so run as root inside.
+PUID=$(id -u); PGID=$(id -g)
+if docker info --format '{{.SecurityOptions}}' 2>/dev/null | grep -q rootless; then
+	PUID=0; PGID=0
+fi
+
+if [ "$PLEX_AUTH" = "true" ]; then
+	PLEX_API_URL="http://mock-plex:8080"
+	PLEX_PUBLIC_URL="http://$PUBLIC_HOST:$MOCKP_PORT"
+else
+	PLEX_API_URL=""; PLEX_PUBLIC_URL=""
+fi
+
+cat > .env <<ENV
+# Written by setup.sh. Re-run ./setup.sh [search|plexauth] to change mode.
+COMPOSE_PROJECT_NAME=wr-$WORKTREE
+WR_SLOT=$SLOT
+WR_PORT=$WR_PORT
+MOCKT_PORT=$MOCKT_PORT
+MOCKP_PORT=$MOCKP_PORT
+WR_PUBLIC_URL=http://$PUBLIC_HOST:$WR_PORT
+WR_PUID=$PUID
+WR_PGID=$PGID
+WR_PLEX_AUTH=$PLEX_AUTH
+WR_PLEX_API_URL=$PLEX_API_URL
+WR_PLEX_PUBLIC_URL=$PLEX_PUBLIC_URL
+ENV
+
+mkdir -p data/wrapperr/config data/screenshots
+
+echo "docker-test ready (slot $SLOT, plex auth: $PLEX_AUTH)"
+echo "  Wrapperr:      http://$PUBLIC_HOST:$WR_PORT"
+echo "  Mock Tautulli: http://$PUBLIC_HOST:$MOCKT_PORT/__mock/info"
+echo "  Mock plex.tv:  http://$PUBLIC_HOST:$MOCKP_PORT/__mock/info"
+echo
+echo "Next: docker compose up -d --build --wait && ./seed.sh"

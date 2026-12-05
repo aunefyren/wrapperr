@@ -68,6 +68,7 @@ func ApiGetWrapperrVersion(context *gin.Context) {
 		Error:                        false,
 		WrapperrRoot:                 config.WrapperrRoot,
 		BasicAuth:                    config.BasicAuth,
+		PlexPublicURL:                modules.GetPlexPublicURL(),
 	}
 
 	ipString := utilities.GetOriginIPString(context)

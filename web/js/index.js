@@ -106,7 +106,7 @@ function plex_login(){
 
             } else {
 
-                var base = "https://app.plex.tv/auth#?"
+                var base = (plex_public_url ? plex_public_url + "/auth" : "https://app.plex.tv/auth") + "#?"
                 var forwardUrl = window_url + "?close_me=true"
 
                 var url_build = base + "clientID=" + client_key + "&code=" + result.code + "&context%5Bdevice%5D%5Bproduct%5D=" + "Wrapperr" + "&forwardUrl=" + forwardUrl
@@ -122,7 +122,7 @@ function plex_login(){
         }
     };
     xhttp.withCredentials = false;
-    xhttp.open("post", "https://plex.tv/api/v2/pins");
+    xhttp.open("post", (plex_public_url || "https://plex.tv") + "/api/v2/pins");
     xhttp.setRequestHeader('Content-type', 'application/x-www-form-urlencoded');
     xhttp.setRequestHeader('Accept', 'application/json');
     xhttp.send(params);
@@ -374,6 +374,9 @@ function get_wrapper_version(link_mode, hash) {
 
                 // Set the client key in the JS variable
                 client_key = result.client_key;
+
+                // Only set when the server was started with a Plex endpoint override (local testing)
+                plex_public_url = result.plex_public_url || "";
 
                 // Change the title based on Wrapperr configuration
                 if(result.wrapperr_front_page_title !== '') {

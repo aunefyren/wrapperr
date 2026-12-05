@@ -1,0 +1,29 @@
+{
+  "_comment": "Applied by seed.sh on top of what Wrapperr already has. Keys mirror the admin API sections.",
+  "tautulli_config": [
+    {
+      "tautulli_name": "Mock Tautulli",
+      "tautulli_ip": "mock-tautulli",
+      "tautulli_port": 8080,
+      "tautulli_https": false,
+      "tautulli_root": "",
+      "tautulli_apikey": "demo",
+      "tautulli_libraries": "1,2,3",
+      "tautulli_length": 5000,
+      "tautulli_grouping": false
+    }
+  ],
+  "wrapperr_data": {
+    "use_cache": true,
+    "use_logs": true,
+    "create_share_links": true,
+    "timezone": "Europe/Oslo",
+    "application_name": "Wrapperr (docker-test)",
+    "winter_theme": false,
+    "wrapped_dynamic": false,
+    "wrapped_dynamic_days": 365
+  },
+  "wrapperr_customize": {
+    "enable_posters": true
+  }
+}
