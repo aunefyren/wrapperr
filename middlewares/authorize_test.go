@@ -37,6 +37,10 @@ func TestAuthGetPayloadFromAuthorizationRejects(t *testing.T) {
 		{"Basic while MFA is enrolled", basicHeader("fakeadmin:fake-pass-123"), basicOn, adminMFA, http.StatusUnauthorized},
 		{"Basic without a colon", basicHeader("nocolonhere"), basicOn, admin, http.StatusBadRequest},
 		{"Basic with bad base64", "Basic !!!", basicOn, admin, http.StatusBadRequest},
+		{"lowercase basic with bad base64", "basic !!!", basicOn, admin, http.StatusBadRequest},
+		{"lowercase basic while basic_auth is off", "basic " + base64.StdEncoding.EncodeToString([]byte("fakeadmin:fake-pass-123")), basicOff, admin, http.StatusUnauthorized},
+		{"scheme without a separator", "Bearertoken", basicOn, admin, http.StatusUnauthorized},
+		{"empty bearer token", "Bearer ", basicOn, admin, http.StatusUnauthorized},
 	}
 
 	for _, test := range tests {
@@ -65,6 +69,14 @@ func TestAuthGetPayloadFromAuthorizationBearer(t *testing.T) {
 	payload, status, err := AuthGetPayloadFromAuthorization("Bearer "+token, config, models.AdminConfig{})
 	if err != nil || status != http.StatusOK || !payload.Admin {
 		t.Fatalf("valid bearer token rejected: status %d, err %v, admin %t", status, err, payload.Admin)
+	}
+
+	// The scheme name is case-insensitive.
+	for _, scheme := range []string{"bearer", "BEARER", "BeArEr"} {
+		payload, status, err := AuthGetPayloadFromAuthorization(scheme+" "+token, config, models.AdminConfig{})
+		if err != nil || status != http.StatusOK || !payload.Admin {
+			t.Fatalf("scheme %q rejected: status %d, err %v", scheme, status, err)
+		}
 	}
 
 	if _, status, err := AuthGetPayloadFromAuthorization("Bearer not-a-token", config, models.AdminConfig{}); err == nil || status != http.StatusUnauthorized {

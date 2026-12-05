@@ -81,11 +81,14 @@ function placeUsers(usersArray) {
     `;
 
     usersArray.forEach(user => {
+        // User names, emails and server names come from Tautulli and Plex, so
+        // they are escaped. The ID is forced to a number for the handlers below.
+        var userId = Number(user.user_id);
         var historyDiv = "";
         if(user.wrappings.length > 0) {
             historyDiv = `
             <div class="user-logbutton">
-                <button class="form-control btn" name="historyButton" id="historyButton" onclick="getHistory(${user.user_id});" style="width: 2em; height: 2em; padding: 0.25em;"><img src="${root}/assets/document.svg" class="btn_solo"></img><p2 id="historyButtonImage"></p2></button>
+                <button class="form-control btn" name="historyButton" id="historyButton" onclick="getHistory(${userId});" style="width: 2em; height: 2em; padding: 0.25em;"><img src="${root}/assets/document.svg" class="btn_solo"></img><p2 id="historyButtonImage"></p2></button>
             </div>
             `;
         } else {
@@ -99,7 +102,7 @@ function placeUsers(usersArray) {
         if(user.user_active) {
             wrappedDiv = `
             <div class="user-logbutton">
-                <button class="form-control btn" name="wrappedButton" id="wrappedButton_${user.user_id}" onclick="viewUserWrapped(${user.user_id});" style="width: 2em; height: 2em; padding: 0.25em;" title="View Wrapped As User"><img src="${root}/assets/gift_icon.svg" class="btn_solo"></img><p2 id="wrappedButtonImage"></p2></button>
+                <button class="form-control btn" name="wrappedButton" id="wrappedButton_${userId}" onclick="viewUserWrapped(${userId});" style="width: 2em; height: 2em; padding: 0.25em;" title="View Wrapped As User"><img src="${root}/assets/gift_icon.svg" class="btn_solo"></img><p2 id="wrappedButtonImage"></p2></button>
             </div>
             `;
         } else {
@@ -118,7 +121,7 @@ function placeUsers(usersArray) {
 
         var tautulliServersString = ""
         user.user_tautulli_servers.forEach(server => {
-            tautulliServersString += `<div class="tautulli-server-badge" title="${server}">${server}</div>`
+            tautulliServersString += `<div class="tautulli-server-badge" title="${escapeHtml(server)}">${escapeHtml(server)}</div>`
         });
 
         var ignoredUserString = ""
@@ -129,18 +132,18 @@ function placeUsers(usersArray) {
         var html = `
             <div class="user-object">
                 <div class="user-details">
-                    <div class="user-userid">${user.user_id}</div>
-                    <div class="user-username">${user.user_name}</div>
-                    <div class="user-friendlyname">${user.user_friendly_name}</div>
-                    <div class="user-email">${user.user_email}</div>
+                    <div class="user-userid">${escapeHtml(user.user_id)}</div>
+                    <div class="user-username">${escapeHtml(user.user_name)}</div>
+                    <div class="user-friendlyname">${escapeHtml(user.user_friendly_name)}</div>
+                    <div class="user-email">${escapeHtml(user.user_email)}</div>
                     <div class="user-active">
                         <div class="${active_state_class}">
-                            ${user.user_active}
+                            ${user.user_active === true}
                         </div>
                     </div>
                     <div class="user-tautulli-servers">${tautulliServersString}</div>
                     <div class="user-ignore">
-                        <input style="margin: auto;" class="clickable" type="checkbox" id="ignore_user_check_${user.user_id}" name="ignore_user_check_${user.user_id}" onclick="toggleUserIgnore('${user.user_id}', ${user.user_ignore})" value="" ${ignoredUserString}>
+                        <input style="margin: auto;" class="clickable" type="checkbox" id="ignore_user_check_${userId}" name="ignore_user_check_${userId}" onclick="toggleUserIgnore('${userId}', ${user.user_ignore === true})" value="" ${ignoredUserString}>
                     </div>
                     ${historyDiv}
                     ${wrappedDiv}
@@ -189,8 +192,8 @@ function placeHistory(userObject) {
         var date = new Date(entry.entry_date);
         var html = `
             <div class="user-history">
-                <div class="user-history-date">${date}</div>
-                <div class="user-history-ip">${entry.entry_ip}</div>
+                <div class="user-history-date">${escapeHtml(date)}</div>
+                <div class="user-history-ip">${escapeHtml(entry.entry_ip)}</div>
             </div>
         `;
 

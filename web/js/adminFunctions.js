@@ -17,10 +17,10 @@ function get_wrapper_version() {
             }
             
             if(!result.error) {
-                document.getElementById('github_link').innerHTML = 'GitHub (' + result.wrapperr_version + ')';
+                document.getElementById('github_link').textContent = 'GitHub (' + result.wrapperr_version + ')';
 
                 if(result.application_name && result.application_name !== '') {
-                    document.getElementById('application_name').innerHTML = result.application_name + ' Setup';
+                    document.getElementById('application_name').textContent = result.application_name + ' Setup';
                     document.title = result.application_name;
                 }
 
@@ -114,7 +114,7 @@ function validate_cookie_admin(cookie, basic_auth) {
             if(result.error) {
                 set_cookie("wrapperr-admin", "", 1);
                 login_menu(basic_auth);
-                document.getElementById("password_login_form_error").innerHTML = result.error;
+                document.getElementById("password_login_form_error").textContent = result.error;
             } else {
                 get_config(get_cookie('wrapperr-admin'));
             }

@@ -84,7 +84,7 @@ function log_in(basic_auth) {
             
             if(result.error) {
                 try {
-                    document.getElementById("password_login_form_error").innerHTML = result.error;
+                    document.getElementById("password_login_form_error").textContent = result.error;
                     document.getElementById("log_in_button").disabled = false;
                     document.getElementById("log_in_button").style.opacity = '1';
                     document.getElementById('password').value = '';
@@ -177,7 +177,7 @@ function set_password() {
             }
             
             if(result.error) {
-                document.getElementById("password_form_error").innerHTML = result.error;
+                document.getElementById("password_form_error").textContent = result.error;
                 document.getElementById("create_admin_button").disabled = false;
                 document.getElementById("create_admin_button").style.opacity = '1';
             } else {
@@ -324,7 +324,7 @@ function mfa_enroll() {
             }
 
             if(result.error) {
-                document.getElementById("mfa_error").innerHTML = result.error;
+                document.getElementById("mfa_error").textContent = result.error;
                 if(btn) { btn.disabled = false; btn.style.opacity = '1'; }
                 return;
             }
@@ -388,7 +388,7 @@ function mfa_activate() {
             }
 
             if(result.error) {
-                document.getElementById("mfa_error").innerHTML = result.error;
+                document.getElementById("mfa_error").textContent = result.error;
                 if(btn) { btn.disabled = false; btn.style.opacity = '1'; }
                 return;
             }
@@ -421,7 +421,7 @@ function mfa_disable() {
             }
 
             if(result.error) {
-                document.getElementById("mfa_error").innerHTML = result.error;
+                document.getElementById("mfa_error").textContent = result.error;
                 if(btn) { btn.disabled = false; btn.style.opacity = '1'; }
                 return;
             }
@@ -477,7 +477,7 @@ function update_password() {
             }
             
             if(result.error) {
-                document.getElementById("password_form_error").innerHTML = result.error;
+                document.getElementById("password_form_error").textContent = result.error;
                 document.getElementById("update_admin_button").disabled = false;
                 document.getElementById("update_admin_button").style.opacity = '1';
             } else {   

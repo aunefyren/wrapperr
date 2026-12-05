@@ -1,17 +1,5 @@
 var loaded = false;
 
-// Escape a value for HTML text or a quoted attribute. Statistics, titles and
-// user names come from Tautulli or from a shared link, so every value is
-// escaped before it is concatenated into markup.
-function escapeHtml(value) {
-    return String(value)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
-}
-
 function get_stats() {
 
     var loading_icon = document.getElementById("loading_icon");
@@ -55,7 +43,7 @@ function get_stats() {
                 document.getElementById("search_wrapped_button").style.opacity = '1';
                 document.getElementById("plex_signout_button").disabled = false;
                 document.getElementById("plex_signout_button").style.opacity = '1';
-                document.getElementById('results_error').innerHTML = result.error;
+                document.getElementById('results_error').textContent = result.error;
 
             } else {
                 results = result;

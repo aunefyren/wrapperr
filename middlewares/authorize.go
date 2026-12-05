@@ -13,7 +13,6 @@ import (
 	"github.com/aunefyren/wrapperr/modules"
 
 	"github.com/gin-gonic/gin"
-	"github.com/google/uuid"
 )
 
 func AuthMiddleware(admin bool) gin.HandlerFunc {
@@ -101,12 +100,13 @@ func AuthGetPayloadFromAuthorization(authorizationHeader string, config models.W
 	err = nil
 	payload = models.Payload{}
 
-	if strings.HasPrefix(strings.ToLower(authorizationHeader), "bearer") {
-		token, found := strings.CutPrefix(authorizationHeader, "Bearer ")
-		if !found {
-			return payload, http.StatusBadRequest, errors.New("'Bearer' part of header not found.")
-		}
+	// The scheme name is case-insensitive (RFC 9110), so it is compared with
+	// EqualFold and split off at the first space instead of matched as a prefix.
+	scheme, credentials, _ := strings.Cut(authorizationHeader, " ")
+	credentials = strings.TrimSpace(credentials)
 
+	if strings.EqualFold(scheme, "bearer") {
+		token := credentials
 		payloadTwo, err := modules.ParseToken(token, config.PrivateKey)
 		if err != nil {
 			log.Println("Session token not accepted. Error: " + err.Error())
@@ -114,18 +114,13 @@ func AuthGetPayloadFromAuthorization(authorizationHeader string, config models.W
 		}
 
 		payload = *payloadTwo
-	} else if strings.HasPrefix(strings.ToLower(authorizationHeader), "basic") {
+	} else if strings.EqualFold(scheme, "basic") {
 		// HTTP Basic is single-factor: accept it only when enabled and no MFA is enrolled.
 		if !config.BasicAuth || adminConfig.AdminMFASecret != "" {
 			return payload, http.StatusUnauthorized, errors.New("HTTP Basic auth is not enabled.")
 		}
 
-		token, found := strings.CutPrefix(authorizationHeader, "Basic ")
-		if !found {
-			return payload, http.StatusBadRequest, errors.New("'Basic' part of header not found.")
-		}
-
-		rawDecodedtoken, err := base64.StdEncoding.DecodeString(token)
+		rawDecodedtoken, err := base64.StdEncoding.DecodeString(credentials)
 		if err != nil {
 			return payload, http.StatusBadRequest, errors.New("Failed to decode Base64.")
 		}
@@ -153,29 +148,4 @@ func AuthGetPayloadFromAuthorization(authorizationHeader string, config models.W
 		return payload, http.StatusUnauthorized, errors.New("No supported Authorization header.")
 	}
 	return
-}
-
-func GetUserIDFromAuthorizationHeader(authorizationHeader string) (userID uuid.UUID, err error) {
-	err = nil
-	userID = uuid.UUID{}
-
-	config, err := files.GetConfig()
-	if err != nil {
-		log.Println("Failed to load Wrapperr settings. Error: " + err.Error())
-		return userID, errors.New("Failed to load Wrapperr settings.")
-	}
-
-	adminConfig, err := files.GetAdminConfig()
-	if err != nil {
-		log.Println("Failed to load Wrapperr admin settings. Error: " + err.Error())
-		return userID, errors.New("Failed to load Wrapperr admin settings.")
-	}
-
-	payload, _, err := AuthGetPayloadFromAuthorization(authorizationHeader, config, adminConfig)
-	if err != nil {
-		log.Println("Failed to get payload from Authorization token. Error: " + err.Error())
-		return userID, errors.New("Failed to get payload from Authorization token.")
-	}
-
-	return payload.ID, err
 }

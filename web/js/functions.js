@@ -207,3 +207,15 @@ function pad_number(num, size) {
     while (num.length < size) num = "0" + num;
     return num;
 }
+
+// Escape a value for HTML text or a quoted attribute. Statistics, titles,
+// user names and config text come from Tautulli, Plex or a shared link, so
+// every such value is escaped before it is concatenated into markup.
+function escapeHtml(value) {
+    return String(value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}

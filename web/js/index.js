@@ -35,7 +35,9 @@ function wrapped_link_actions(hash) {
             }
 
             if(result.error) {
-                document.getElementById('stats').innerHTML = '<p>' + result.error + '</p><img id="bored_image" src="assets/img/bored.svg" style="width: 10em; height: 10em; display:block; margin: 1em auto;">';
+                var statsDiv = document.getElementById('stats');
+                statsDiv.innerHTML = '<p></p><img id="bored_image" src="assets/img/bored.svg" style="width: 10em; height: 10em; display:block; margin: 1em auto;">';
+                statsDiv.querySelector('p').textContent = result.error;
             } else {
                 results = result.content.data;
                 functions = result.content.functions;
@@ -330,7 +332,7 @@ function apply_version_result_settings(result, options) {
     // Change the application name based on Wrapperr configuration
     if(result.application_name && result.application_name !== '') {
         if(options.setApplicationNameElement) {
-            document.getElementById('application_name').innerHTML = result.application_name;
+            document.getElementById('application_name').textContent = result.application_name;
         }
         document.title = result.application_name;
         application_name = result.application_name;
@@ -360,7 +362,7 @@ function get_wrapper_version(link_mode, hash) {
             }
             
             if(result.error) {
-                document.getElementById('results_error_loading_screen').innerHTML = result.error;
+                document.getElementById('results_error_loading_screen').textContent = result.error;
                 return;
             }
 
@@ -370,7 +372,7 @@ function get_wrapper_version(link_mode, hash) {
             // If there was no error in the API request and link mode is not enabled
             if(!link_mode) {
                 // Set the current version in the footer
-                document.getElementById('github_link').innerHTML = 'GitHub (' + result.wrapperr_version + ')';
+                document.getElementById('github_link').textContent = 'GitHub (' + result.wrapperr_version + ')';
 
                 // Set the client key in the JS variable
                 client_key = result.client_key;
@@ -442,7 +444,7 @@ function get_wrapper_version_for_admin(wrappedData) {
             }
             
             if(result.error) {
-                document.getElementById("results_error").innerHTML = result.error;
+                document.getElementById("results_error").textContent = result.error;
                 return;
             }
 
@@ -485,7 +487,7 @@ function get_functions_for_admin(wrappedData, versionResult) {
                 results = wrappedData;
                 load_page(results);
             } else {
-                document.getElementById("results_error").innerHTML = result.error;
+                document.getElementById("results_error").textContent = result.error;
             }
         }
     };
