@@ -83,6 +83,16 @@ func GetWrapperStatistics(user_name string, user_friendlyname string, user_id in
 	wrapperr_reply.Date = time.Now().Format("2006-01-02")
 	wrapperr_reply.Message = "Statistics retrieved."
 
+	// Leave out users ignored while this request ran. Their plays were
+	// filtered when the days were downloaded, but an admin may have ignored
+	// someone since.
+	ignoredUserIDs, err := UsersGetIgnoredUserIDs()
+	if err != nil {
+		log.Println("Failed to get ignored users. Error: " + err.Error())
+		return wrapperrReply, cachingComplete, errors.New("Failed to get ignored users.")
+	}
+	wrapperr_data = withoutIgnoredUsers(wrapperr_data, ignoredUserIDs)
+
 	// Loop through Wrapperr data and format reply
 	wrapperrReply, err = WrapperrLoopData(user_id, config, wrapperr_data, wrapperr_reply)
 	if err != nil {
@@ -91,6 +101,30 @@ func GetWrapperStatistics(user_name string, user_friendlyname string, user_id in
 	}
 
 	return wrapperrReply, cachingComplete, err
+}
+
+// withoutIgnoredUsers returns the days without the plays of the given users.
+// The input is not modified: it may be what was just saved as the cache.
+func withoutIgnoredUsers(days []models.WrapperrDay, ignoredUserIDs []int) []models.WrapperrDay {
+	if len(ignoredUserIDs) == 0 {
+		return days
+	}
+	ignored := make(map[int]bool, len(ignoredUserIDs))
+	for _, id := range ignoredUserIDs {
+		ignored[id] = true
+	}
+
+	filtered := make([]models.WrapperrDay, len(days))
+	for i, day := range days {
+		filtered[i] = day
+		filtered[i].Data = make([]models.TautulliEntry, 0, len(day.Data))
+		for _, entry := range day.Data {
+			if !ignored[entry.UserID] {
+				filtered[i].Data = append(filtered[i].Data, entry)
+			}
+		}
+	}
+	return filtered
 }
 
 func WrapperrDownloadDays(ID int, wrapperr_data []models.WrapperrDay, loop_interval int, config models.WrapperrConfig) ([]models.WrapperrDay, bool, error) {
