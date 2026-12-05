@@ -314,6 +314,13 @@ func ApiLogInAdmin(context *gin.Context) {
 			}
 		}
 
+		// The credentials are correct. Upgrade a hash made with the old, low
+		// bcrypt cost while the password is at hand.
+		if config.BasicAuth {
+			_, password, _ = context.Request.BasicAuth()
+		}
+		upgradePasswordHash(adminConfig.AdminPassword, password)
+
 		token, err := modules.CreateToken(adminConfig.AdminUsername, true, "")
 		if err != nil {
 			log.Println("Failed to create JWT token. Error: " + err.Error())
@@ -329,6 +336,32 @@ func ApiLogInAdmin(context *gin.Context) {
 		context.JSON(http.StatusOK, gin.H{"message": "Login cookie created.", "error": false})
 		return
 	}
+}
+
+// upgradePasswordHash replaces the stored admin password hash with one made
+// at the current bcrypt cost, if it was made at a lower one. The hash is only
+// replaced if it has not changed meanwhile. Failure is logged, not fatal: the
+// old hash keeps working.
+func upgradePasswordHash(storedHash string, password string) {
+	if !utilities.PasswordNeedsRehash(storedHash) {
+		return
+	}
+	newHash, err := utilities.HashAndSalt(password)
+	if err != nil {
+		log.Println("Failed to upgrade the admin password hash. Error: " + err.Error())
+		return
+	}
+	err = files.UpdateAdminConfig(func(current *models.AdminConfig) error {
+		if current.AdminPassword == storedHash {
+			current.AdminPassword = newHash
+		}
+		return nil
+	})
+	if err != nil {
+		log.Println("Failed to save the upgraded admin password hash. Error: " + err.Error())
+		return
+	}
+	log.Println("Upgraded the admin password hash to the current bcrypt cost.")
 }
 
 // APi route which trades admin login credentials for an admin JWT session token. Valid for three days.

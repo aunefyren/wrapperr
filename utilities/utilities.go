@@ -44,22 +44,24 @@ func checkScopes(requiredScopes []string, providedScopes string) bool {
 	return true
 }
 
-func HashAndSalt(pwd_string string) (string, error) {
+// passwordHashCost is the bcrypt cost for admin passwords. It used to be
+// bcrypt.MinCost (4), which makes a leaked admin.json cheap to crack.
+const passwordHashCost = bcrypt.DefaultCost
 
-	pwd := []byte(pwd_string)
-
-	// Use GenerateFromPassword to hash & salt pwd.
-	// MinCost is just an integer constant provided by the bcrypt
-	// package along with DefaultCost & MaxCost.
-	// The cost can be any value you want provided it isn't lower
-	// than the MinCost (4)
-	hash, err := bcrypt.GenerateFromPassword(pwd, bcrypt.MinCost)
+// HashAndSalt hashes a password with bcrypt.
+func HashAndSalt(password string) (string, error) {
+	hash, err := bcrypt.GenerateFromPassword([]byte(password), passwordHashCost)
 	if err != nil {
 		return "", err
 	}
-	// GenerateFromPassword returns a byte slice so we need to
-	// convert the bytes to a string and return it
 	return string(hash), nil
+}
+
+// PasswordNeedsRehash reports whether a stored hash uses a lower cost than
+// HashAndSalt does now, so it should be replaced after the next login.
+func PasswordNeedsRehash(hash string) bool {
+	cost, err := bcrypt.Cost([]byte(hash))
+	return err == nil && cost < passwordHashCost
 }
 
 func ComparePasswords(hashedPwd string, pwd string) bool {

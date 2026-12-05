@@ -9,9 +9,11 @@ import (
 	"time"
 
 	"github.com/aunefyren/wrapperr/files"
+	"github.com/aunefyren/wrapperr/models"
 	"github.com/aunefyren/wrapperr/utilities"
 	"github.com/gin-gonic/gin"
 	"github.com/pquerna/otp/totp"
+	"golang.org/x/crypto/bcrypt"
 )
 
 // setupAdminAccount is setupAdminLogin plus the account routes, called
@@ -119,5 +121,50 @@ func TestApiActivateMFARequiresPassword(t *testing.T) {
 	}
 	if _, mfa, _ := files.GetAdminState(); !mfa {
 		t.Fatal("MFA not enabled with the right password and code")
+	}
+}
+
+// Hashes made with the old bcrypt.MinCost are replaced at the next login.
+func TestApiLogInAdminUpgradesWeakHash(t *testing.T) {
+	router := setupAdminAccount(t, "")
+
+	weak, err := bcrypt.GenerateFromPassword([]byte(testAdminPassword), bcrypt.MinCost)
+	if err != nil {
+		t.Fatalf("GenerateFromPassword: %v", err)
+	}
+	if err := files.SaveAdminConfig(models.AdminConfig{AdminUsername: testAdminUser, AdminPassword: string(weak)}); err != nil {
+		t.Fatalf("SaveAdminConfig: %v", err)
+	}
+
+	if code := postAdminLogin(router, loginBody(testAdminUser, "wrong-password", ""), nil).Code; code != http.StatusUnauthorized {
+		t.Fatalf("wrong password: status %d", code)
+	}
+	if stored, _ := files.GetAdminConfig(); stored.AdminPassword != string(weak) {
+		t.Fatal("hash changed after a failed login")
+	}
+
+	if code := postAdminLogin(router, loginBody(testAdminUser, testAdminPassword, ""), nil).Code; code != http.StatusOK {
+		t.Fatalf("login: status %d", code)
+	}
+	stored, _ := files.GetAdminConfig()
+	cost, err := bcrypt.Cost([]byte(stored.AdminPassword))
+	if err != nil || cost < bcrypt.DefaultCost {
+		t.Fatalf("hash cost after login = %d (%v), want at least %d", cost, err, bcrypt.DefaultCost)
+	}
+	if code := postAdminLogin(router, loginBody(testAdminUser, testAdminPassword, ""), nil).Code; code != http.StatusOK {
+		t.Fatalf("login with the upgraded hash: status %d", code)
+	}
+}
+
+func TestHashAndSaltUsesDefaultCost(t *testing.T) {
+	hash, err := utilities.HashAndSalt("some-password")
+	if err != nil {
+		t.Fatalf("HashAndSalt: %v", err)
+	}
+	if cost, _ := bcrypt.Cost([]byte(hash)); cost < bcrypt.DefaultCost {
+		t.Fatalf("cost %d, want at least %d", cost, bcrypt.DefaultCost)
+	}
+	if utilities.PasswordNeedsRehash(hash) {
+		t.Fatal("a fresh hash should not need a rehash")
 	}
 }
