@@ -41,6 +41,9 @@ func UsersSaveUserEntry(newUser models.WrapperrUser) (err error) {
 	return
 }
 
+// ErrUserNotFound is returned by UsersGetUser when no user has the given ID.
+var ErrUserNotFound = errors.New("User not found.")
+
 func UsersGetUser(userID int) (user models.WrapperrUser, err error) {
 	err = nil
 	user = models.WrapperrUser{}
@@ -57,7 +60,7 @@ func UsersGetUser(userID int) (user models.WrapperrUser, err error) {
 		}
 	}
 
-	return user, errors.New("User not found.")
+	return user, ErrUserNotFound
 }
 
 func UsersUpdateUser(userID int, FriendlyName string, userName string, Email string, Active bool, TautulliServers []string, Ignore bool) (err error) {

@@ -439,6 +439,7 @@ func ApiGetShareLink(context *gin.Context) {
 	if !linkTime.Before(currentTime) && share_link_object.Hash == hash && !share_link_object.Expired {
 		share_link_object.Message = "Shared link retrieved."
 		share_link_object.Error = false
+		applyShareLinkFunctions(share_link_object, config)
 
 		ipString := utilities.GetOriginIPString(context)
 		log.Println("Retrieved Wrapperr share link made by User ID/with hash: " + fileName + "." + ipString)
@@ -460,7 +461,7 @@ func ApiGetShareLink(context *gin.Context) {
 
 		log.Println("Failed to retrieve Wrapperr share link with hash: " + utilities.SanitizeLogValue(link_payload.Hash) + ".")
 
-		context.JSON(http.StatusBadRequest, returnError)
+		context.JSON(http.StatusBadRequest, gin.H{"error": returnError.Error()})
 		return
 	}
 }

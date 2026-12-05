@@ -1,5 +1,17 @@
 var loaded = false;
 
+// Escape a value for HTML text or a quoted attribute. Statistics, titles and
+// user names come from Tautulli or from a shared link, so every value is
+// escaped before it is concatenated into markup.
+function escapeHtml(value) {
+    return String(value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
 function get_stats() {
 
     var loading_icon = document.getElementById("loading_icon");
@@ -71,17 +83,17 @@ function get_stats() {
 // "hide-parent", or a URL to an illustration to swap in on final failure.
 function posterImgTag(serverHash, ratingKey, thumbPath, opts) {
     opts = opts || {};
-    var url = api_url + "get/poster/" + serverHash + "/" + ratingKey + ".jpg";
+    var url = api_url + "get/poster/" + encodeURIComponent(serverHash) + "/" + encodeURIComponent(ratingKey) + ".jpg";
     var attrs = "";
-    attrs += " class='" + (opts.className || "") + "'";
-    attrs += " alt='" + (opts.alt || "Poster") + "'";
-    if (opts.style) { attrs += " style='" + opts.style + "'"; }
-    attrs += " data-poster-hash='" + serverHash + "'";
-    attrs += " data-poster-key='" + ratingKey + "'";
-    attrs += " data-poster-thumb='" + encodeURIComponent(thumbPath || "") + "'";
-    attrs += " data-poster-fallback='" + (opts.fallback || "hide") + "'";
+    attrs += " class='" + escapeHtml(opts.className || "") + "'";
+    attrs += " alt='" + escapeHtml(opts.alt || "Poster") + "'";
+    if (opts.style) { attrs += " style='" + escapeHtml(opts.style) + "'"; }
+    attrs += " data-poster-hash='" + escapeHtml(serverHash) + "'";
+    attrs += " data-poster-key='" + escapeHtml(ratingKey) + "'";
+    attrs += " data-poster-thumb='" + escapeHtml(encodeURIComponent(thumbPath || "")) + "'";
+    attrs += " data-poster-fallback='" + escapeHtml(opts.fallback || "hide") + "'";
     attrs += " data-poster-retry='0'";
-    return "<img src='" + url + "'" + attrs + " onerror='handlePosterError(this)' />";
+    return "<img src='" + escapeHtml(url) + "'" + attrs + " onerror='handlePosterError(this)' />";
 }
 
 // requestPosterDownload asks the backend to fetch a missing poster (best effort).
@@ -122,7 +134,7 @@ function handlePosterError(img) {
         img.setAttribute("data-poster-retry", attempts + 1);
         setTimeout(function() {
             img.onerror = function() { handlePosterError(img); };
-            img.src = api_url + "get/poster/" + serverHash + "/" + ratingKey + ".jpg?r=" + (attempts + 1);
+            img.src = api_url + "get/poster/" + encodeURIComponent(serverHash) + "/" + encodeURIComponent(ratingKey) + ".jpg?r=" + (attempts + 1);
         }, 1200 * (attempts + 1));
         return;
     }
@@ -155,7 +167,7 @@ function load_page(data){
     loaded = true;
 
     if(results.error) {
-        $('#results_error').html(results.message);
+        $('#results_error').text(results.message);
         loading_icon.style.display = "none";
         search_button("SEARCH");
         return
@@ -221,10 +233,10 @@ function top_list_sort_by(array, title, music, show, year, div_id, button_id, fu
     document.getElementById(div_id).outerHTML = top_list(array, title, music, show, year, div_id);
 
     var button_text = document.getElementById(button_id + '_text');
-    if(button_text.innerHTML.includes(functions_data.wrapperr_sort_plays)) {
-        button_text.innerHTML = functions_data.wrapperr_sort_duration;
+    if(button_text.textContent.includes(functions_data.wrapperr_sort_plays)) {
+        button_text.textContent = functions_data.wrapperr_sort_duration;
     } else {
-        button_text.innerHTML = functions_data.wrapperr_sort_plays;
+        button_text.textContent = functions_data.wrapperr_sort_plays;
     }
 
     var button = document.getElementById(button_id);
@@ -245,7 +257,7 @@ function load_movies() {
 
             // Get custom text fron functions
             text += "<div class='boks3'>";
-                text += "<h1>" + functions.get_user_movie_stats_title + "</h1>";
+                text += "<h1>" + escapeHtml(functions.get_user_movie_stats_title) + "</h1>";
             text += "</div>";
 
             // Replace custom string with movie plays
@@ -263,7 +275,7 @@ function load_movies() {
                 text += "<div class='boks2'>";
 
                     if(functions.stats_order_by_plays !== false && functions.stats_order_by_duration !== false) {
-                        text += '<button class="form-control btn" style="margin: 0.5em auto; width: fit-content;" name="user_movies_data_movies_button" id="user_movies_data_movies_button" onclick="top_list_sort_by(results.user.user_movies.data.movies_plays, functions.get_user_movie_stats_top_movie_plural, false, false, true, \'user_movies_data_movies\', \'user_movies_data_movies_button\', functions);"><img src="assets/tweak.svg" class="btn_logo"><p2 id="user_movies_data_movies_button_text">' + functions.wrapperr_sort_plays + '</p2></button>';
+                        text += '<button class="form-control btn" style="margin: 0.5em auto; width: fit-content;" name="user_movies_data_movies_button" id="user_movies_data_movies_button" onclick="top_list_sort_by(results.user.user_movies.data.movies_plays, functions.get_user_movie_stats_top_movie_plural, false, false, true, \'user_movies_data_movies\', \'user_movies_data_movies_button\', functions);"><img src="assets/tweak.svg" class="btn_logo"><p2 id="user_movies_data_movies_button_text">' + escapeHtml(functions.wrapperr_sort_plays) + '</p2></button>';
                     }
                     
                     if(functions.stats_order_by_duration !== false) {
@@ -376,7 +388,7 @@ function load_shows() {
         text += "<div class='boks' data-color='orangeyellow' style='height: auto !important; width: 100%; padding-bottom: 25em; padding-top: 25em; height:10em; background-color:none;'>";
 
             text += "<div class='boks3'>";
-                text += "<h1>" + functions.get_user_show_stats_title + "</h1>";
+                text += "<h1>" + escapeHtml(functions.get_user_show_stats_title) + "</h1>";
             text += "</div>";
 
             text += "<div class='boks3'>";
@@ -392,7 +404,7 @@ function load_shows() {
                 text += "<div class='boks2'>";
 
                     if(functions.stats_order_by_plays !== false && functions.stats_order_by_duration !== false) {
-                        text += '<button class="form-control btn" style="margin: 0.5em auto; width: fit-content;" name="user_shows_data_shows_button" id="user_shows_data_shows_button" onclick="top_list_sort_by(results.user.user_shows.data.shows_plays, functions.get_user_show_stats_top_show_plural, false, true, false, \'user_shows_data_shows\', \'user_shows_data_shows_button\', functions);"><img src="assets/tweak.svg" class="btn_logo"><p2 id="user_shows_data_shows_button_text">' + functions.wrapperr_sort_plays + '</p2></button>';
+                        text += '<button class="form-control btn" style="margin: 0.5em auto; width: fit-content;" name="user_shows_data_shows_button" id="user_shows_data_shows_button" onclick="top_list_sort_by(results.user.user_shows.data.shows_plays, functions.get_user_show_stats_top_show_plural, false, true, false, \'user_shows_data_shows\', \'user_shows_data_shows_button\', functions);"><img src="assets/tweak.svg" class="btn_logo"><p2 id="user_shows_data_shows_button_text">' + escapeHtml(functions.wrapperr_sort_plays) + '</p2></button>';
                     }
                     
                     if(functions.stats_order_by_duration !== false) {
@@ -520,7 +532,7 @@ function load_music() {
                 text += "<div class='boks2'>";
 
                     if(functions.stats_order_by_plays !== false && functions.stats_order_by_duration !== false) {
-                        text += '<button class="form-control btn" style="margin: 0.5em auto; width: fit-content;" name="user_music_data_tracks_button" id="user_music_data_tracks_button" onclick="top_list_sort_by(results.user.user_music.data.tracks_plays, functions.get_user_music_stats_top_track_plural, \'track\', false, false, \'user_music_data_tracks\', \'user_music_data_tracks_button\', functions);"><img src="assets/tweak.svg" class="btn_logo"><p2 id="user_music_data_tracks_button_text">' + functions.wrapperr_sort_plays + '</p2></button>';
+                        text += '<button class="form-control btn" style="margin: 0.5em auto; width: fit-content;" name="user_music_data_tracks_button" id="user_music_data_tracks_button" onclick="top_list_sort_by(results.user.user_music.data.tracks_plays, functions.get_user_music_stats_top_track_plural, \'track\', false, false, \'user_music_data_tracks\', \'user_music_data_tracks_button\', functions);"><img src="assets/tweak.svg" class="btn_logo"><p2 id="user_music_data_tracks_button_text">' + escapeHtml(functions.wrapperr_sort_plays) + '</p2></button>';
                     }
 
                     if(functions.stats_order_by_duration !== false) {
@@ -534,7 +546,7 @@ function load_music() {
 				text += "<div class='boks2'>";
 
                     if(functions.stats_order_by_plays !== false && functions.stats_order_by_duration !== false) {
-                        text += '<button class="form-control btn" style="margin: 0.5em auto; width: fit-content;" name="user_music_data_albums_button" id="user_music_data_albums_button" onclick="top_list_sort_by(results.user.user_music.data.albums_plays, functions.get_user_music_stats_top_album_plural, \'album\', false, false, \'user_music_data_albums\', \'user_music_data_albums_button\', functions);"><img src="assets/tweak.svg" class="btn_logo"><p2 id="user_music_data_albums_button_text">' + functions.wrapperr_sort_plays + '</p2></button>';
+                        text += '<button class="form-control btn" style="margin: 0.5em auto; width: fit-content;" name="user_music_data_albums_button" id="user_music_data_albums_button" onclick="top_list_sort_by(results.user.user_music.data.albums_plays, functions.get_user_music_stats_top_album_plural, \'album\', false, false, \'user_music_data_albums\', \'user_music_data_albums_button\', functions);"><img src="assets/tweak.svg" class="btn_logo"><p2 id="user_music_data_albums_button_text">' + escapeHtml(functions.wrapperr_sort_plays) + '</p2></button>';
                     }
                     
                     if(functions.stats_order_by_duration !== false) {
@@ -548,7 +560,7 @@ function load_music() {
 				text += "<div class='boks2'>";
 
                     if(functions.stats_order_by_plays !== false && functions.stats_order_by_duration !== false) {
-                        text += '<button class="form-control btn" style="margin: 0.5em auto; width: fit-content;" name="user_music_data_artists_button" id="user_music_data_artists_button" onclick="top_list_sort_by(results.user.user_music.data.artists_plays, functions.get_user_music_stats_top_artist_plural, \'artist\', false, false, \'user_music_data_artists\', \'user_music_data_artists_button\', functions);"><img src="assets/tweak.svg" class="btn_logo"><p2 id="user_music_data_artists_button_text">' + functions.wrapperr_sort_plays + '</p2></button>';
+                        text += '<button class="form-control btn" style="margin: 0.5em auto; width: fit-content;" name="user_music_data_artists_button" id="user_music_data_artists_button" onclick="top_list_sort_by(results.user.user_music.data.artists_plays, functions.get_user_music_stats_top_artist_plural, \'artist\', false, false, \'user_music_data_artists\', \'user_music_data_artists_button\', functions);"><img src="assets/tweak.svg" class="btn_logo"><p2 id="user_music_data_artists_button_text">' + escapeHtml(functions.wrapperr_sort_plays) + '</p2></button>';
                     }
 
                     if(functions.stats_order_by_duration !== false) {
@@ -630,7 +642,7 @@ function oldest_movie(array, functions_data) {
 
     html += "<div class='status' id='list3' style='padding:1em;min-width:15em;'>";
         html += "<div class='stats'>";
-            html += ReplaceStandardStrings(functions_data.get_user_movie_stats_oldest_title.replaceAll('{movie_title}', '<b>' + array.title + "</b> (" + array.year + ")"));
+            html += ReplaceStandardStrings(functions_data.get_user_movie_stats_oldest_title).replaceAll('{movie_title}', '<b>' + escapeHtml(array.title) + "</b> (" + escapeHtml(array.year) + ")");
             
             html += '<br>';
             html += '<br>';
@@ -666,7 +678,7 @@ function oldest_album(album, functions_data) {
 
     html += "<div class='status' id='list3' style='padding:1em;min-width:15em;'>";
         html += "<div class='stats'>";
-            html += ReplaceStandardStrings(functions_data.get_user_music_stats_oldest_album_title.replaceAll('{album_title}', '<b>' + album.parent_title + "</b> (" + album.year + ")</b>").replaceAll('{album_artist}', album.grandparent_title));
+            html += ReplaceStandardStrings(functions_data.get_user_music_stats_oldest_album_title).replaceAll('{album_title}', '<b>' + escapeHtml(album.parent_title) + "</b> (" + escapeHtml(album.year) + ")</b>").replaceAll('{album_artist}', escapeHtml(album.grandparent_title));
 			html += "<br><br>";
             html += ReplaceStandardStrings(functions_data.get_user_music_stats_oldest_album_subtitle); 
 			html += '<br><img src="assets/img/old-man.svg" style="margin: auto; display: block; width: 15em;">';
@@ -702,7 +714,7 @@ function completion_movie(user_movie_finishing_percent, single, functions_data) 
             } else {
                 html += '<br><br>';
             }
-            html += functions_data.get_user_movie_stats_movie_completion_subtitle;
+            html += escapeHtml(functions_data.get_user_movie_stats_movie_completion_subtitle);
         html += "</div>";
     html += "</div>";
 
@@ -717,7 +729,7 @@ function paused_movie(array, single, functions_data) {
             var pause_time = seconds_to_time(array.paused_counter, false);
             if(!single) {
                 html += "<div class='stats'>";
-                    html += ReplaceStandardStrings(functions_data.get_user_movie_stats_pause_title.replaceAll('{movie_title}', '<b>' + array.title + '</b>' + ' (' + array.year + ')'));
+                    html += ReplaceStandardStrings(functions_data.get_user_movie_stats_pause_title).replaceAll('{movie_title}', '<b>' + escapeHtml(array.title) + '</b>' + ' (' + escapeHtml(array.year) + ')');
                     html += "<br>";
                     html += "<br>";
 
@@ -768,7 +780,7 @@ function load_showbuddy(buddy_object, top_show, functions_data) {
         html += "<div class='stats'>";
             if(!buddy_object.error) {
                 if(!buddy_object.buddy_found) {
-                    html += ReplaceStandardStrings(functions_data.get_user_show_stats_buddy_title_none.replaceAll('{top_show_title}', '<b>' + top_show.grandparent_title + '</b>'));
+                    html += ReplaceStandardStrings(functions_data.get_user_show_stats_buddy_title_none).replaceAll('{top_show_title}', '<b>' + escapeHtml(top_show.grandparent_title) + '</b>');
                     html += '<br>';
 
                     // Add show poster if available
@@ -784,7 +796,7 @@ function load_showbuddy(buddy_object, top_show, functions_data) {
                     html += '<br>';
                     html += ReplaceStandardStrings(functions_data.get_user_show_stats_buddy_subtitle_none);
                 } else {
-                    html += ReplaceStandardStrings(functions_data.get_user_show_stats_buddy_title.replaceAll('{top_show_title}', '<b>' + top_show.grandparent_title + '</b>').replaceAll('{buddy_username}', buddy_object.buddy_name));
+                    html += ReplaceStandardStrings(functions_data.get_user_show_stats_buddy_title).replaceAll('{top_show_title}', '<b>' + escapeHtml(top_show.grandparent_title) + '</b>').replaceAll('{buddy_username}', escapeHtml(buddy_object.buddy_name));
                     html += '<br>';
 
                     // Add show poster if available
@@ -813,7 +825,7 @@ function load_longest_episode(array, functions_data) {
 
     html += "<div class='status' id='list3' style='padding:1em;min-width:15em;'>";
         html += "<div class='stats'>";
-            html += ReplaceStandardStrings(functions_data.get_user_show_stats_most_played_title.replaceAll('{show_episode}', '<b>' + array.title + '</b>').replaceAll('{show_title}', array.grandparent_title));
+            html += ReplaceStandardStrings(functions_data.get_user_show_stats_most_played_title).replaceAll('{show_episode}', '<b>' + escapeHtml(array.title) + '</b>').replaceAll('{show_title}', escapeHtml(array.grandparent_title));
 			html += '<br><br>';
 
             // Add show poster if available
@@ -858,9 +870,8 @@ function renderBirthDecadeCard(birthDecadeData, configStrings, mediaType) {
                 // Recent/future birth year case
                 html += "<b>" + ReplaceStandardStrings(
                     configStrings[prefix + 'title_recent']
-                        .replaceAll('{age}', '<span style="font-size:1.2em;">' + age + '</span>')
                         .replaceAll('{peak_year}', peak_year)
-                ) + "</b>";
+                ).replaceAll('{age}', '<span style="font-size:1.2em;">' + escapeHtml(age) + '</span>') + "</b>";
                 html += '<br><br>';
                 html += ReplaceStandardStrings(
                     configStrings[prefix + 'subtitle_recent']
@@ -870,8 +881,7 @@ function renderBirthDecadeCard(birthDecadeData, configStrings, mediaType) {
                 // Ancient birth year case
                 html += "<b>" + ReplaceStandardStrings(
                     configStrings[prefix + 'title_ancient']
-                        .replaceAll('{age}', '<span style="font-size:1.2em;">' + age + '</span>')
-                ) + "</b>";
+                ).replaceAll('{age}', '<span style="font-size:1.2em;">' + escapeHtml(age) + '</span>') + "</b>";
                 html += '<br><br>';
                 html += ReplaceStandardStrings(
                     configStrings[prefix + 'subtitle_ancient']
@@ -881,13 +891,11 @@ function renderBirthDecadeCard(birthDecadeData, configStrings, mediaType) {
                 // Normal case
                 html += "<b>" + ReplaceStandardStrings(
                     configStrings[prefix + 'title']
-                        .replaceAll('{age}', '<span style="font-size:1.2em;">' + age + '</span>')
-                ) + "</b>";
+                ).replaceAll('{age}', '<span style="font-size:1.2em;">' + escapeHtml(age) + '</span>') + "</b>";
                 html += '<br><br>';
                 html += ReplaceStandardStrings(
                     configStrings[prefix + 'subtitle']
-                        .replaceAll('{birth_decade}', '<b>' + birth_decade + '</b>')
-                );
+                ).replaceAll('{birth_decade}', '<b>' + escapeHtml(birth_decade) + '</b>');
             }
 
             // Add visualization chart if we have year distribution data
@@ -962,7 +970,7 @@ function renderNostalgiaChart(birth_decade_data, chartTitle, chartLegend) {
     // Get peak year for highlighting
     var peakYear = birth_decade_data.nostalgia_peak_year;
 
-    html += '<div style="text-align: center; margin-bottom: 0.5em; font-size: 0.9em; opacity: 0.8;">' + chartTitle + '</div>';
+    html += '<div style="text-align: center; margin-bottom: 0.5em; font-size: 0.9em; opacity: 0.8;">' + escapeHtml(chartTitle) + '</div>';
 
     // Compact histogram container
     html += '<div style="position: relative; background: rgba(0,0,0,0.2); padding: 1em; padding-bottom: 1.5em; border-radius: 8px; height: 120px;">';
@@ -1032,7 +1040,7 @@ function renderNostalgiaChart(birth_decade_data, chartTitle, chartLegend) {
 
     // Legend
     html += '<div style="margin-top: 0.8em; font-size: 0.7em; opacity: 0.7; text-align: center;">';
-    html += '<span style="color: rgba(255, 200, 50, 1);">● ' + chartLegend + '</span>';
+    html += '<span style="color: rgba(255, 200, 50, 1);">● ' + escapeHtml(chartLegend) + '</span>';
     html += '</div>';
 
     return html;
@@ -1107,9 +1115,9 @@ function top_list(array, title, music, show, year, div_id) {
 
                         html += "<div class='movie_name'>";
 							if(music === "track" || music === "album") {
-								html+= array[i].grandparent_title + "<br>";
+								html+= escapeHtml(array[i].grandparent_title) + "<br>";
 							} else if(show) {
-                                html+= "<b>" + array[i].grandparent_title + "</b>";
+                                html+= "<b>" + escapeHtml(array[i].grandparent_title) + "</b>";
                             }
 							
                             if(!show) {
@@ -1117,11 +1125,11 @@ function top_list(array, title, music, show, year, div_id) {
                                 html += "<b>";
 
                                 if(music === "album") {
-                                    html += array[i].parent_title;
+                                    html += escapeHtml(array[i].parent_title);
                                 } else if(music === "artist") {
-                                    html += array[i].grandparent_title;
+                                    html += escapeHtml(array[i].grandparent_title);
                                 } else {
-                                    html += array[i].title;
+                                    html += escapeHtml(array[i].title);
                                 }
                             
                             }
@@ -1130,10 +1138,10 @@ function top_list(array, title, music, show, year, div_id) {
                                 var movie_hour = seconds_to_time(array[i].duration, true);
 
                                 if(typeof(array[i].year) !== "undefined" && year) {
-                                    html += " (" + array[i].year + ")";
+                                    html += " (" + escapeHtml(array[i].year) + ")";
                                 }
 
-                            html += "<br>" + movie_hour + "<br>" + play_plays(array[i].plays);
+                            html += "<br>" + escapeHtml(movie_hour) + "<br>" + escapeHtml(play_plays(array[i].plays));
                         html += "</div>";
                     html += "</div>";
                 }
@@ -1167,15 +1175,15 @@ function top_list_names(array, title, div_id) {
  
                     html += "<div class='name'>";
                     
-                        html += array[i].user;
+                        html += escapeHtml(array[i].user);
 
                         if(array[i].duration !== 0 && array[i].plays !== 0) {
                             var duration_string = seconds_to_time(array[i].duration, true);
                             html += "<br>"
-                            html += duration_string
+                            html += escapeHtml(duration_string)
 
                             html += "<br>"
-                            html += play_plays(array[i].plays)
+                            html += escapeHtml(play_plays(array[i].plays))
                         }
 
                     html += "</div>";
@@ -1194,10 +1202,10 @@ function top_list_names_sort_by(array, title, div_id, button_id, functions_data)
     document.getElementById(div_id).outerHTML = top_list_names(array, title, div_id);
 
     var button_text = document.getElementById(button_id + '_text');
-    if(button_text.innerHTML.includes(functions_data.wrapperr_sort_plays)) {
-        button_text.innerHTML = button_text.innerHTML = functions_data.wrapperr_sort_duration;
+    if(button_text.textContent.includes(functions_data.wrapperr_sort_plays)) {
+        button_text.textContent = functions_data.wrapperr_sort_duration;
     } else {
-        button_text.innerHTML = button_text.innerHTML = functions_data.wrapperr_sort_plays;
+        button_text.textContent = functions_data.wrapperr_sort_plays;
     }
 
     var button = document.getElementById(button_id);
@@ -1224,7 +1232,7 @@ function load_users() {
                 text += "<div class='boks2'>";
 
                     if(functions.stats_order_by_plays !== false && functions.stats_order_by_duration !== false) {
-                        text += '<button class="form-control btn" style="margin: 0.5em auto; width: fit-content;" name="year_stats_year_users_button" id="year_stats_year_users_button" onclick="top_list_names_sort_by(results.year_stats.year_users.data.users_plays, \'Top users\', \'year_stats_year_users\', \'year_stats_year_users_button\', functions);"><img src="assets/tweak.svg" class="btn_logo"><p2 id="year_stats_year_users_button_text">' + functions.wrapperr_sort_plays + '</p2></button>';
+                        text += '<button class="form-control btn" style="margin: 0.5em auto; width: fit-content;" name="year_stats_year_users_button" id="year_stats_year_users_button" onclick="top_list_names_sort_by(results.year_stats.year_users.data.users_plays, \'Top users\', \'year_stats_year_users\', \'year_stats_year_users_button\', functions);"><img src="assets/tweak.svg" class="btn_logo"><p2 id="year_stats_year_users_button_text">' + escapeHtml(functions.wrapperr_sort_plays) + '</p2></button>';
                     }
                     
                     if(functions.stats_order_by_duration !== false) {
@@ -1246,21 +1254,21 @@ function load_users() {
                         text += "<div class='stats'>";
 
                             if(functions.get_year_stats_movies && results.year_stats.year_movies.data.movie_plays > 0) {
-                                text += ReplaceStandardStrings(functions.get_year_stats_movies_duration_title.replaceAll('{movie_duration_sum}', '<b>' + time_movies + '</b>'));
+                                text += ReplaceStandardStrings(functions.get_year_stats_movies_duration_title).replaceAll('{movie_duration_sum}', '<b>' + escapeHtml(time_movies) + '</b>');
                                 text += "<br><br>";
 								function_sum += 1;
                                 time += results.year_stats.year_movies.data.movie_duration;
                             }
 
                             if(functions.get_year_stats_shows && results.year_stats.year_shows.data.show_plays > 0) {
-                                text += ReplaceStandardStrings(functions.get_year_stats_shows_duration_title.replaceAll('{show_duration_sum}', '<b>' + time_shows + '</b>'));
+                                text += ReplaceStandardStrings(functions.get_year_stats_shows_duration_title).replaceAll('{show_duration_sum}', '<b>' + escapeHtml(time_shows) + '</b>');
                                 text += "<br><br>";
 								function_sum += 1;
                                 time += results.year_stats.year_shows.data.show_duration;
                             }
 
                             if(functions.get_year_stats_music && results.year_stats.year_music.data.music_plays > 0) {
-                                text += ReplaceStandardStrings(functions.get_year_stats_music_duration_title.replaceAll('{music_duration_sum}', '<b>' + time_artists + '</b>'));
+                                text += ReplaceStandardStrings(functions.get_year_stats_music_duration_title).replaceAll('{music_duration_sum}', '<b>' + escapeHtml(time_artists) + '</b>');
                                 text += "<br><br>";
 								function_sum += 1;
                                 time += results.year_stats.year_music.data.music_duration;
@@ -1268,7 +1276,7 @@ function load_users() {
 
                             if(function_sum > 1) {
                                 var time_all = seconds_to_time(Math.floor(time), false);
-                                text += ReplaceStandardStrings(functions.get_year_stats_duration_sum_title.replaceAll('{all_duration_sum}', '<b>' + time_all + '</b>'));
+                                text += ReplaceStandardStrings(functions.get_year_stats_duration_sum_title).replaceAll('{all_duration_sum}', '<b>' + escapeHtml(time_all) + '</b>');
                             }
 
                             text += '<img src="assets/img/home.svg" style="margin: auto; display: block; width: 15em;">';
@@ -1286,7 +1294,7 @@ function load_users() {
                 text += "<div class='boks2'>";
 
                     if(functions.stats_order_by_plays !== false && functions.stats_order_by_duration !== false) {
-                        text += '<button class="form-control btn" style="margin: 0.5em auto; width: fit-content;" name="year_stats_year_movies_button" id="year_stats_year_movies_button" onclick="top_list_sort_by(results.year_stats.year_movies.data.movies_plays, \'Top movies\', false, false, true, \'year_stats_year_movies\', \'year_stats_year_movies_button\', functions);"><img src="assets/tweak.svg" class="btn_logo"><p2 id="year_stats_year_movies_button_text">' + functions.wrapperr_sort_plays + '</p2></button>';
+                        text += '<button class="form-control btn" style="margin: 0.5em auto; width: fit-content;" name="year_stats_year_movies_button" id="year_stats_year_movies_button" onclick="top_list_sort_by(results.year_stats.year_movies.data.movies_plays, \'Top movies\', false, false, true, \'year_stats_year_movies\', \'year_stats_year_movies_button\', functions);"><img src="assets/tweak.svg" class="btn_logo"><p2 id="year_stats_year_movies_button_text">' + escapeHtml(functions.wrapperr_sort_plays) + '</p2></button>';
                     }
 
                     if(functions.stats_order_by_duration !== false) {
@@ -1302,7 +1310,7 @@ function load_users() {
                 text += "<div class='boks2'>";
 
                     if(functions.stats_order_by_plays !== false && functions.stats_order_by_duration !== false) {
-                        text += '<button class="form-control btn" style="margin: 0.5em auto; width: fit-content;" name="year_stats_year_shows_button" id="year_stats_year_shows_button" onclick="top_list_sort_by(results.year_stats.year_shows.data.shows_plays, \'Top shows\', false, true, false, \'year_stats_year_shows\', \'year_stats_year_shows_button\', functions);"><img src="assets/tweak.svg" class="btn_logo"><p2 id="year_stats_year_shows_button_text">' + functions.wrapperr_sort_plays + '</p2></button>';
+                        text += '<button class="form-control btn" style="margin: 0.5em auto; width: fit-content;" name="year_stats_year_shows_button" id="year_stats_year_shows_button" onclick="top_list_sort_by(results.year_stats.year_shows.data.shows_plays, \'Top shows\', false, true, false, \'year_stats_year_shows\', \'year_stats_year_shows_button\', functions);"><img src="assets/tweak.svg" class="btn_logo"><p2 id="year_stats_year_shows_button_text">' + escapeHtml(functions.wrapperr_sort_plays) + '</p2></button>';
                     }
                     
                     if(functions.stats_order_by_duration !== false) {
@@ -1318,7 +1326,7 @@ function load_users() {
                 text += "<div class='boks2'>";
 
                     if(functions.stats_order_by_plays !== false && functions.stats_order_by_duration !== false) {
-                        text += '<button class="form-control btn" style="margin: 0.5em auto; width: fit-content;" name="year_stats_year_music_button" id="year_stats_year_music_button" onclick="top_list_sort_by(results.year_stats.year_music.data.artists_plays, \'Top artists\', \'artist\', false, false, \'year_stats_year_music\', \'year_stats_year_music_button\', functions);"><img src="assets/tweak.svg" class="btn_logo"><p2 id="year_stats_year_music_button_text">' + functions.wrapperr_sort_plays + '</p2></button>';
+                        text += '<button class="form-control btn" style="margin: 0.5em auto; width: fit-content;" name="year_stats_year_music_button" id="year_stats_year_music_button" onclick="top_list_sort_by(results.year_stats.year_music.data.artists_plays, \'Top artists\', \'artist\', false, false, \'year_stats_year_music\', \'year_stats_year_music_button\', functions);"><img src="assets/tweak.svg" class="btn_logo"><p2 id="year_stats_year_music_button_text">' + escapeHtml(functions.wrapperr_sort_plays) + '</p2></button>';
                     }
                     
                     if(functions.stats_order_by_duration !== false) {
@@ -1387,7 +1395,7 @@ function load_outro() {
                 var url_home = window.location.href.split('?')[0];
 
                 text += "<div class='form-group' id='return_home_div' style=''>";
-                    text += `<button class='form-control btn' name='return_home_button' id='return_home_button' onclick='window.location.href = "` + url_home + `";'>`;
+                    text += `<button class='form-control btn' name='return_home_button' id='return_home_button' onclick='window.location.href = ` + escapeHtml(JSON.stringify(url_home)) + `;'>`;
                         text += "<img src='assets/restart.svg' class='btn_logo'>";
                         text += "<p2 id='return_home_text'>Return</p2>";
                     text += "</button>";
@@ -1406,9 +1414,15 @@ function create_wrapped_link() {
     document.getElementById("share_wrapped_button").disabled = true;
     document.getElementById("share_wrapped_button").style.opacity = '0.5';
 
+    // The server builds the shared statistics again and adds its own page
+    // text, so only the user is sent.
     wrapped_form = {
-                        "data" : results,
-                        "functions" : functions
+                        "data" : {
+                            "user" : {
+                                "id" : results.user.id,
+                                "name" : results.user.name
+                            }
+                        }
                     };
 
     var wrapped_data = JSON.stringify(wrapped_form);
@@ -1424,7 +1438,7 @@ function create_wrapped_link() {
 
     var xhttp = new XMLHttpRequest();
     xhttp.onreadystatechange = function() {
-    if (this.readyState == 4 && (this.status == 200 || this.status == 201 || this.status == 400 || this.status == 500)) {
+    if (this.readyState == 4) {
         try {
             var result= JSON.parse(this.responseText);
         } catch(error) {
@@ -1433,6 +1447,7 @@ function create_wrapped_link() {
             console.log(this.responseText);
             document.getElementById("share_wrapped_button").disabled = false;
             document.getElementById("share_wrapped_button").style.opacity = '1';
+            return;
         }
 
         if(result.error) {
@@ -1441,7 +1456,7 @@ function create_wrapped_link() {
             document.getElementById("share_wrapped_button").style.opacity = '1';
 
         } else {
-            document.getElementById('share_wrapped_results_url').innerHTML = window.location.href.split('?')[0] + '?hash=' + result.data;
+            document.getElementById('share_wrapped_results_url').textContent = window.location.href.split('?')[0] + '?hash=' + result.data;
             document.getElementById('share_wrapped_results_title_div').style.display = 'block';
             document.getElementById('share_wrapped_results_div').style.display = 'flex';
 
@@ -1480,7 +1495,7 @@ function seconds_to_time(seconds, comma) {
 function copy_link_user() {
 
     /* Get the text field */
-    var copyText = document.getElementById("share_wrapped_results_url").innerHTML
+    var copyText = document.getElementById("share_wrapped_results_url").textContent
 
     /* Copy the text inside the text field */
     navigator.clipboard.writeText(copyText)
@@ -1509,7 +1524,7 @@ function delete_new_link_user() {
             }
             
             if(!result.error) {
-                document.getElementById('share_wrapped_results_url').innerHTML = "";
+                document.getElementById('share_wrapped_results_url').textContent = "";
                 document.getElementById('share_wrapped_results_title_div').style.display = 'none';
                 document.getElementById('share_wrapped_results_div').style.display = 'none';
 
@@ -1564,9 +1579,12 @@ $(window).scroll(function() {
     
   }).scroll();
 
+  // Returns HTML: the text and every value placed into it are escaped.
   function ReplaceStandardStrings(string) {
 
     var currentTime = new Date()
+
+    string = escapeHtml(string)
 
     try {
         string = string.replaceAll('{track_count}', number_with_spaces(results.user.user_music.data.track_plays))
@@ -1591,44 +1609,44 @@ $(window).scroll(function() {
         if(results.user.friendlyname !== "") {
             username = results.user.friendlyname
         }
-        string = string.replaceAll('{user}', username)
+        string = string.replaceAll('{user}', escapeHtml(username))
     } catch (e) {
         console.log('{user} replace failed')
     }
 
     try {
-        string = string.replaceAll('{username}', results.user.name)
+        string = string.replaceAll('{username}', escapeHtml(results.user.name))
     } catch (e) {
         console.log('{username} replace failed')
     }
 
     try {
-        string = string.replaceAll('{user_id}', results.user.id)
+        string = string.replaceAll('{user_id}', escapeHtml(results.user.id))
     } catch (e) {
         console.log('{user_id} replace failed')
     }
 
     try {
-        string = string.replaceAll('{wrapperr_version}', wrapperr_version)
+        string = string.replaceAll('{wrapperr_version}', escapeHtml(wrapperr_version))
     } catch (e) {
         console.log('{wrapperr_version} replace failed')
     }
 
     try {
-        string = string.replaceAll('{application_name}', application_name)
+        string = string.replaceAll('{application_name}', escapeHtml(application_name))
     } catch (e) {
         console.log('{application_name} replace failed')
     }
 
     try {
         const splits = results.date.split('-');
-        string = string.replaceAll('{current_year}', splits[0])
+        string = string.replaceAll('{current_year}', escapeHtml(splits[0]))
     } catch (e) {
         console.log('{current_year} replace failed')
     }
 
     try {
-        string = string.replaceAll('{current_date}', results.date)
+        string = string.replaceAll('{current_date}', escapeHtml(results.date))
     } catch (e) {
         console.log('{current_date} replace failed')
     }

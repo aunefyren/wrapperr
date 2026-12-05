@@ -273,7 +273,7 @@ function get_user_links(cookie) {
             
             if(!result.error) {
 
-                document.getElementById('share_wrapped_url').innerHTML = window.location.href.split('?')[0] + '?hash=' + result.data;
+                document.getElementById('share_wrapped_url').textContent = window.location.href.split('?')[0] + '?hash=' + result.data;
                 document.getElementById('share_wrapped_title_div').style.display = 'block';
                 document.getElementById('share_wrapped_div').style.display = 'flex';
 
@@ -422,7 +422,7 @@ function get_wrapper_version(link_mode, hash) {
 }
 
 function open_link_user() {
-    window.open(document.getElementById('share_wrapped_url').innerHTML, '_blank').focus();
+    window.open(document.getElementById('share_wrapped_url').textContent, '_blank').focus();
 }
 
 function get_wrapper_version_for_admin(wrappedData) {

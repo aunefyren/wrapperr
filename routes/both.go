@@ -1,6 +1,7 @@
 package routes
 
 import (
+	"errors"
 	"log"
 	"net/http"
 	"strconv"
@@ -40,7 +41,7 @@ func ApiCreateShareLink(context *gin.Context) {
 	}
 
 	if !config.CreateShareLinks {
-		log.Panicln("Shareable links are not enabled in the Wrapperr configuration.")
+		log.Println("Shareable links are not enabled in the Wrapperr configuration.")
 		context.JSON(http.StatusBadRequest, gin.H{"error": "Shareable links are not enabled in the Wrapperr configuration."})
 		context.Abort()
 		return
@@ -99,13 +100,38 @@ func ApiCreateShareLink(context *gin.Context) {
 	currentTime := time.Now()
 	hash_value := uuid.New().String()
 
+	// The statistics are built again on the server, so a link only holds what
+	// Wrapperr computed for the user. With Plex Auth the session names the user.
+	// Without it, the shared page names the user, and its user name must match
+	// the user ID, as the statistics page needs the user name too.
+	statistics_user_id := user_id
+	statistics_user_name := ""
 	if !config.PlexAuth {
-		user_name = link_payload.Data.User.Name
+		statistics_user_id = link_payload.Data.User.ID
+		statistics_user_name = link_payload.Data.User.Name
 		user_id = 0
 	}
 
+	statistics, httpStatus, err := shareLinkStatistics(statistics_user_id, statistics_user_name, config, adminConfig)
+	if err != nil {
+		log.Println("Failed to build statistics for share link. Error: " + err.Error())
+		errorMessage := "Failed to build statistics for share link."
+		if httpStatus != http.StatusInternalServerError {
+			errorMessage = "Invalid user for share link."
+		}
+		context.JSON(httpStatus, gin.H{"error": errorMessage})
+		context.Abort()
+		return
+	}
+
+	if !config.PlexAuth {
+		user_name = statistics.User.Name
+	}
+
+	// Page text from the request is not stored. The configured text is added
+	// when the link is opened.
 	link_object := models.WrapperrShareLink{
-		Content:         link_payload,
+		Content:         models.WrapperrShareLinkCreateRequest{Data: statistics},
 		UserID:          user_id,
 		Hash:            hash_value,
 		Date:            currentTime.Format("2006-01-02"),
@@ -126,6 +152,47 @@ func ApiCreateShareLink(context *gin.Context) {
 
 	context.JSON(http.StatusCreated, gin.H{"message": "Saved Wrapperr link.", "error": false, "data": strconv.Itoa(user_id) + "-" + hash_value})
 	return
+}
+
+// Build the statistics for a share link the same way ApiWrapperGetStatistics
+// does for the user's own page. A non-empty user_name must match the user.
+// The returned HTTP status tells a bad request apart from a server failure.
+func shareLinkStatistics(user_id int, user_name string, config models.WrapperrConfig, adminConfig models.AdminConfig) (models.WrapperrStatisticsReply, int, error) {
+	if user_id == 0 {
+		return models.WrapperrStatisticsReply{}, http.StatusBadRequest, errors.New("No user ID given.")
+	}
+
+	if !config.PlexAuth && user_name == "" {
+		return models.WrapperrStatisticsReply{}, http.StatusBadRequest, errors.New("No user name given.")
+	}
+
+	wrapperrUser, err := modules.UsersGetUser(user_id)
+	if errors.Is(err, modules.ErrUserNotFound) {
+		return models.WrapperrStatisticsReply{}, http.StatusBadRequest, err
+	} else if err != nil {
+		return models.WrapperrStatisticsReply{}, http.StatusInternalServerError, errors.New("Failed to find Wrapperr user. Error: " + err.Error())
+	}
+
+	if user_name != "" && wrapperrUser.User != user_name {
+		return models.WrapperrStatisticsReply{}, http.StatusBadRequest, errors.New("User name does not match the user ID.")
+	}
+
+	if !wrapperrUser.Active {
+		return models.WrapperrStatisticsReply{}, http.StatusForbidden, errors.New("User is not active.")
+	}
+
+	statistics, _, err := modules.GetWrapperStatistics(wrapperrUser.User, wrapperrUser.FriendlyName, user_id, wrapperrUser.Email, config, adminConfig, false, 0)
+	if err != nil {
+		return models.WrapperrStatisticsReply{}, http.StatusInternalServerError, err
+	}
+
+	return statistics, http.StatusOK, nil
+}
+
+// Share links are shown with the server's current page text, the same text
+// the statistics page gets from ApiGetFunctions, never with stored text.
+func applyShareLinkFunctions(share_link_object *models.WrapperrShareLink, config models.WrapperrConfig) {
+	share_link_object.Content.Functions = config.WrapperrCustomize
 }
 
 func ApiWrapperGetStatistics(context *gin.Context) {
