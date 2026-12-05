@@ -9,8 +9,15 @@ import (
 	"github.com/aunefyren/wrapperr/models"
 )
 
+// maxUserVisits is how many visits (time and IP address) are kept per user.
+// Every statistics request adds one, and in search mode anyone can make that
+// request for any user, so without a cap users.json grew without bound and
+// kept IP addresses forever.
+const maxUserVisits = 100
+
 // UsersSaveUserEntry adds a user, or appends the given visits to the stored
-// user with the same ID or user name.
+// user with the same ID or user name. Only the latest maxUserVisits visits
+// are kept.
 func UsersSaveUserEntry(newUser models.WrapperrUser) error {
 	err := files.UpdateUsers(func(users []models.WrapperrUser) ([]models.WrapperrUser, error) {
 		userIndex := -1
@@ -21,8 +28,9 @@ func UsersSaveUserEntry(newUser models.WrapperrUser) error {
 		}
 
 		if userIndex >= 0 {
-			users[userIndex].Wrappings = append(users[userIndex].Wrappings, newUser.Wrappings...)
+			users[userIndex].Wrappings = latestVisits(append(users[userIndex].Wrappings, newUser.Wrappings...))
 		} else {
+			newUser.Wrappings = latestVisits(newUser.Wrappings)
 			users = append(users, newUser)
 		}
 		return users, nil
@@ -32,6 +40,15 @@ func UsersSaveUserEntry(newUser models.WrapperrUser) error {
 		return errors.New("Failed to save new users.")
 	}
 	return nil
+}
+
+// latestVisits returns the last maxUserVisits visits. Visits are appended in
+// order, so those are the most recent.
+func latestVisits(visits []models.WrapperrHistoryEntry) []models.WrapperrHistoryEntry {
+	if len(visits) <= maxUserVisits {
+		return visits
+	}
+	return append([]models.WrapperrHistoryEntry(nil), visits[len(visits)-maxUserVisits:]...)
 }
 
 // ErrUserNotFound is returned by UsersGetUser when no user has the given ID.

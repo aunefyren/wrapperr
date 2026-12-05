@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aunefyren/wrapperr/files"
 	"github.com/aunefyren/wrapperr/models"
 )
 
@@ -74,5 +75,38 @@ func TestMergeTautulliUsersRejectsUnknownActiveValue(t *testing.T) {
 	_, err := mergeTautulliUsers(nil, []models.TautulliUserGroup{tautulliUser(1, "kari", 2, "server-a")})
 	if err == nil {
 		t.Fatal("expected an error for is_active 2")
+	}
+}
+
+// Every statistics request records a visit, so the history is capped.
+func TestUsersSaveUserEntryKeepsLatestVisits(t *testing.T) {
+	if err := files.SetConfigDir(t.TempDir()); err != nil {
+		t.Fatalf("SetConfigDir: %v", err)
+	}
+	t.Cleanup(func() { files.SetConfigDir("./config") })
+
+	base := time.Unix(1700000000, 0).UTC()
+	for i := 0; i < maxUserVisits+25; i++ {
+		visit := models.WrapperrHistoryEntry{Date: base.Add(time.Duration(i) * time.Minute), IP: "192.0.2.1"}
+		err := UsersSaveUserEntry(models.WrapperrUser{UserID: 1, User: "kari", Wrappings: []models.WrapperrHistoryEntry{visit}})
+		if err != nil {
+			t.Fatalf("UsersSaveUserEntry: %v", err)
+		}
+	}
+
+	user, err := UsersGetUser(1)
+	if err != nil {
+		t.Fatalf("UsersGetUser: %v", err)
+	}
+	if len(user.Wrappings) != maxUserVisits {
+		t.Fatalf("kept %d visits, want %d", len(user.Wrappings), maxUserVisits)
+	}
+	last := base.Add(time.Duration(maxUserVisits+24) * time.Minute)
+	if !user.Wrappings[len(user.Wrappings)-1].Date.Equal(last) {
+		t.Fatalf("latest visit is %v, want %v", user.Wrappings[len(user.Wrappings)-1].Date, last)
+	}
+	first := base.Add(25 * time.Minute)
+	if !user.Wrappings[0].Date.Equal(first) {
+		t.Fatalf("oldest kept visit is %v, want %v", user.Wrappings[0].Date, first)
 	}
 }
