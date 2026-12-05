@@ -319,6 +319,26 @@ func ApiGetTautulliConncection(context *gin.Context) {
 		return
 	}
 
+	// The admin UI only has the masked API key; use the stored one for the same address.
+	if tautulli_connection.TautulliApiKey == tautulliApiKeyPlaceholder {
+		config, err := files.GetConfig()
+		if err != nil {
+			log.Println("Failed to load Wrapperr configuration. Error: " + err.Error())
+			context.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to load Wrapperr configuration."})
+			context.Abort()
+			return
+		}
+
+		apiKey, err := resolveTautulliApiKey(tautulli_connection, config.TautulliConfig)
+		if err != nil {
+			log.Println("Cannot test Tautulli connection. " + err.Error() + ".")
+			context.JSON(http.StatusBadRequest, gin.H{"error": "Re-enter the Tautulli API key: " + err.Error() + "."})
+			context.Abort()
+			return
+		}
+		tautulli_connection.TautulliApiKey = apiKey
+	}
+
 	if tautulli_connection.TautulliApiKey == "" || tautulli_connection.TautulliIP == "" || tautulli_connection.TautulliPort == 0 {
 		log.Println("Cannot test Tautulli connection. Invalid Tautulli connection details received.")
 		context.JSON(http.StatusBadRequest, gin.H{"error": "Tautulli connection details specified are invalid."})
@@ -328,7 +348,7 @@ func ApiGetTautulliConncection(context *gin.Context) {
 
 	tautulli_state, err := modules.TautulliTestConnection(tautulli_connection.TautulliPort, tautulli_connection.TautulliIP, tautulli_connection.TautulliHttps, tautulli_connection.TautulliRoot, tautulli_connection.TautulliApiKey)
 	if err != nil {
-		context.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		context.JSON(http.StatusInternalServerError, gin.H{"error": redactApiKey(err.Error(), tautulli_connection.TautulliApiKey)})
 		context.Abort()
 		return
 	}

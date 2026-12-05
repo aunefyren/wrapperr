@@ -49,7 +49,7 @@ func ApiGetConfig(context *gin.Context) {
 	ipString := utilities.GetOriginIPString(context)
 	log.Println("Retrieved Wrapperr configuration." + ipString)
 
-	context.JSON(http.StatusOK, gin.H{"data": config, "message": "Retrieved Wrapperr config.", "username": payload.Username})
+	context.JSON(http.StatusOK, gin.H{"data": redactConfigForAdmin(config), "message": "Retrieved Wrapperr config.", "username": payload.Username})
 	return
 }
 
@@ -83,6 +83,18 @@ func ApiSetConfig(context *gin.Context) {
 	}
 
 	if config_payload.DataType == "tautulli_config" {
+		// The admin UI receives masked API keys; put the stored keys back.
+		for i := range config_payload.TautulliConfig {
+			apiKey, err := resolveTautulliApiKey(config_payload.TautulliConfig[i], config.TautulliConfig)
+			if err != nil {
+				log.Println("Cannot set new config. Tautulli server " + strconv.Itoa(i) + ": " + err.Error() + ".")
+				context.JSON(http.StatusBadRequest, gin.H{"error": "Re-enter the API key for Tautulli server '" + config_payload.TautulliConfig[i].TautulliName + "': " + err.Error() + "."})
+				context.Abort()
+				return
+			}
+			config_payload.TautulliConfig[i].TautulliApiKey = apiKey
+		}
+
 		config.TautulliConfig = config_payload.TautulliConfig
 
 		err = files.SaveConfig(config)

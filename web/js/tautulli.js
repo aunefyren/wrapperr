@@ -27,8 +27,9 @@ function loadAdminPage() {
         html += '</div>';
 
         html += '<div class="form-group">';
-        html += '<label for="tautulli_apikey_' + i + '" title="The API key is needed for Plex-Wrapped to interact with Tautulli. Commonly found at Tautulli->Settings->Web Interface->API Key.">Tautulli API key:</label>';
-        html += '<input type="text" class="form-control" id="tautulli_apikey_' + i + '" value="' + tautulli[i].tautulli_apikey + '" autocomplete="off" required placeholder="" /><br>';
+        html += '<label for="tautulli_apikey_' + i + '" title="The API key is needed for Plex-Wrapped to interact with Tautulli. Commonly found at Tautulli->Settings->Web Interface->API Key. A saved key is hidden; leave it unchanged to keep it. It must be re-entered if the IP, port, URL base or HTTPS setting changes.">Tautulli API key:</label>';
+        // The server only sends a placeholder for saved keys. "new-password" stops browsers autofilling the admin password here.
+        html += '<input type="password" class="form-control" id="tautulli_apikey_' + i + '" value="' + tautulli[i].tautulli_apikey + '" autocomplete="new-password" required placeholder="" /><br>';
         html += '</div>';
 
         html += '<div class="form-group">';

@@ -34,6 +34,13 @@ check "admin login without credentials gives no token" '.data == null and .error
 check "basic auth refused when disabled" '.error != null' \
 	"$(post get/config '{}' "Basic $(printf 'admin:Password123' | base64)")"
 check "admin can read config" '.data.tautulli_config[0].tautulli_ip == "mock-tautulli"' "$(post get/config '{}' "$ADMIN")"
+# The JWT signing key and Tautulli API keys never leave the server.
+check "admin config hides secrets" '(.data.private_key // "") == "" and all(.data.tautulli_config[]; .tautulli_apikey == "********")' \
+	"$(post get/config '{}' "$ADMIN")"
+check "masked key tests the stored server" '.data == true' \
+	"$(post get/tautulli-connection '{"tautulli_ip":"mock-tautulli","tautulli_port":8080,"tautulli_apikey":"********"}' "$ADMIN")"
+check "masked key is refused for a new address" '.error != null' \
+	"$(post get/tautulli-connection '{"tautulli_ip":"mock-plex","tautulli_port":8080,"tautulli_apikey":"********"}' "$ADMIN")"
 check "tautulli connection test" '.data == true' \
 	"$(post get/tautulli-connection '{"tautulli_ip":"mock-tautulli","tautulli_port":8080,"tautulli_apikey":"demo"}' "$ADMIN")"
 check "tautulli bad key is rejected" '.error != null' \
