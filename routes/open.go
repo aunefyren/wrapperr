@@ -711,24 +711,14 @@ func ApiDownloadPoster(context *gin.Context) {
 		return
 	}
 
-	// When Plex-Auth is enabled, require a valid session before triggering a
-	// server-side download to Tautulli (mirrors the statistics endpoint).
-	if config.PlexAuth {
-		adminConfig, err := files.GetAdminConfig()
-		if err != nil {
-			log.Println("Failed to load admin configuration. Error: " + err.Error())
-			context.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to load admin configuration."})
-			return
-		}
-
-		authorizationHeader := middlewares.SessionAuthorization(context, middlewares.UserSession)
-		_, _, err = middlewares.AuthGetPayloadFromAuthorization(authorizationHeader, config, adminConfig)
-		if err != nil {
-			ipString := utilities.GetOriginIPString(context)
-			log.Println("Failed to authorize poster download request. Error: " + err.Error() + ipString)
-			context.JSON(http.StatusUnauthorized, gin.H{"error": "Failed to authorize request."})
-			return
-		}
+	// With Plex Auth, only a signed-in Plex user may make Wrapperr download
+	// from Tautulli, as for the statistics. An admin session is not a user
+	// session.
+	if config.PlexAuth && !middlewares.HasValidSession(context, middlewares.UserSession) {
+		ipString := utilities.GetOriginIPString(context)
+		log.Println("Refused poster download without a Plex user session." + ipString)
+		context.JSON(http.StatusUnauthorized, gin.H{"error": "Failed to authorize request."})
+		return
 	}
 
 	// Validate the thumb path so this endpoint cannot be used to make Wrapperr
