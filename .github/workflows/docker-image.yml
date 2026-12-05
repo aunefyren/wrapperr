@@ -4,6 +4,10 @@ on:
   release:
     types: [published]
 
+concurrency:
+  group: release-image-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -12,42 +16,51 @@ jobs:
       packages: write
 
     steps:
-    - uses: actions/checkout@v4
-    - name: Set up Docker metadata
-      id: meta
-      uses: docker/metadata-action@v5
-      with:
-        images: |
-          aunefyren/wrapperr
-          ghcr.io/${{ github.repository }}
-        tags: |
-          type-raw,value=${{ github.ref_name }}
-        flavor: |
-          latest=true
-    - name: Set up QEMU
-      uses: docker/setup-qemu-action@v3
-    - name: Set up Docker Buildx
-      id: buildx
-      uses: docker/setup-buildx-action@v3
-    - name: Login to Docker Hub
-      uses: docker/login-action@v3
-      with:
-        username: ${{ secrets.DOCKER_USERNAME }}
-        password: ${{ secrets.DOCKER_PASSWORD }}
-    - name: Login to GHCR
-      uses: docker/login-action@v3
-      with:
-        registry: ghcr.io
-        username: ${{ github.repository_owner }}
-        password: ${{ secrets.GIT_HUB_TOKEN }}
-    - name: Replace version variable
-      run:  sed -i 's/{{RELEASE_TAG}}/${{ github.event.release.tag_name }}/g' files/config.go # Replace release variable with the name of this release
-    - name: Build and push
-      uses: docker/build-push-action@v6.14.0
-      with:
-        builder: ${{ steps.buildx.outputs.name }}
-        file: ./Dockerfile
-        platforms: linux/amd64,linux/arm64,linux/arm/v7,linux/386
-        push: true
-        context: .
-        tags: ${{ steps.meta.outputs.tags }}
+      - uses: actions/checkout@v7
+
+      - name: Docker metadata
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: |
+            aunefyren/wrapperr
+            ghcr.io/${{ github.repository }}
+          tags: |
+            type=raw,value=${{ github.ref_name }}
+          flavor: |
+            latest=true
+
+      - uses: docker/setup-qemu-action@v4
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Login to Docker Hub
+        uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+
+      - name: Login to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.repository_owner }}
+          password: ${{ secrets.GIT_HUB_TOKEN }}
+
+      - name: Stamp version
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: sed -i "s/{{RELEASE_TAG}}/${TAG}/g" files/config.go
+
+      - name: Build and push
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: ./Dockerfile
+          platforms: linux/amd64,linux/arm64,linux/arm/v7,linux/386
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          # Shares the dependency/apt layers with the beta builds.
+          cache-from: type=gha,scope=wrapperr-image
+          cache-to: type=gha,scope=wrapperr-image,mode=max

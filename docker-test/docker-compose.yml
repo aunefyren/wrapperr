@@ -1,0 +1,89 @@
+# Local test/demo harness for Wrapperr. See README.md.
+#
+#   ./setup.sh && docker compose up -d --build --wait && ./seed.sh
+#
+# Ports and project name come from .env (written by setup.sh).
+
+services:
+  wrapperr:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    environment:
+      PUID: ${WR_PUID:-1000}
+      PGID: ${WR_PGID:-1000}
+      TIMEZONE: Europe/Oslo
+      APPLICATION_NAME: Wrapperr (docker-test)
+      APPLICATION_URL: ${WR_PUBLIC_URL:-http://localhost:18282}
+      # Development-only Plex endpoint override, honoured when non-empty.
+      PLEX_API_URL: ${WR_PLEX_API_URL:-}
+      PLEX_PUBLIC_URL: ${WR_PLEX_PUBLIC_URL:-}
+    volumes:
+      - ./data/wrapperr/config:/app/config
+    ports:
+      - "${WR_PORT:-18282}:8282"
+    depends_on:
+      mock-tautulli:
+        condition: service_healthy
+      mock-plex:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "-X", "POST", "http://localhost:8282/api/get/wrapperr-version"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  mock-tautulli:
+    build: ./mock
+    environment:
+      MOCK_MODE: tautulli
+      MOCK_TIMEZONE: Europe/Oslo
+    ports:
+      - "${MOCKT_PORT:-18281}:8080"
+    healthcheck: &mock-health
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:8080/__mock/health"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  mock-plex:
+    build: ./mock
+    environment:
+      MOCK_MODE: plex
+      # Set to a username (e.g. kari) to approve every PIN automatically.
+      MOCK_PLEX_AUTO_APPROVE: ${MOCK_PLEX_AUTO_APPROVE:-}
+    ports:
+      - "${MOCKP_PORT:-18283}:8080"
+    healthcheck: *mock-health
+
+  # One-shot helpers (profiles keep them out of `docker compose up`).
+  seed:
+    profiles: ["seed"]
+    image: alpine:3.25
+    environment:
+      WR_PLEX_AUTH: ${WR_PLEX_AUTH:-false}
+      WR_PUBLIC_URL: ${WR_PUBLIC_URL:-}
+      MOCKT_PORT: ${MOCKT_PORT:-}
+      MOCKP_PORT: ${MOCKP_PORT:-}
+    volumes:
+      - ./seed.sh:/harness/seed.sh:ro
+      - ./smoke.sh:/harness/smoke.sh:ro
+      - ./scenario.sh:/harness/scenario.sh:ro
+      - ./config.template.json:/harness/config.template.json:ro
+    entrypoint: ["sh", "-c", "apk add --no-cache -q curl jq >/dev/null && exec sh \"$$0\" \"$$@\""]
+
+  ui:
+    profiles: ["ui"]
+    build: ./ui
+    init: true
+    shm_size: 1gb
+    environment:
+      WR_BASE: http://wrapperr:8282
+      # The browser in this container cannot reach the host's published
+      # ports, so ui.js reroutes requests for the advertised Plex URL to here.
+      MOCKP_BASE: http://mock-plex:8080
+      PLEX_PUBLIC_URL: ${WR_PLEX_PUBLIC_URL:-}
+      WR_PLEX_AUTH: ${WR_PLEX_AUTH:-false}
+    volumes:
+      - ./ui/ui.js:/ui/ui.js:ro
+      - ./data/screenshots:/out

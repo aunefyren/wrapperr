@@ -2,3 +2,5 @@ config/*
 !config/README.md
 wrapperr.exe
 wrapperr
+docker-test/data
+docker-test/.env

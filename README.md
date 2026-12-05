@@ -170,6 +170,15 @@ Docker, TLS, setup information and more can be found in the documentation at the
 <br>
 <br>
 
+## Development & testing
+
+[`docker-test/`](docker-test/README.md) runs Wrapperr from your checkout against a mock Tautulli (a year of seeded watch history) and a mock plex.tv, with no real Plex server needed. `./up.sh` starts and seeds it, `./smoke.sh` runs API checks, and `./ui.sh` takes headless-browser screenshots.
+
+Code style, commit/PR conventions and security rules are in [CONTRIBUTING.md](CONTRIBUTING.md).
+
+<br>
+<br>
+
 ## Need help?
 If you have any issues feel free to open an issue here on GitHub. I am always trying to improve the project. If I can't, many people on several forums (including [/r/plex](https://www.reddit.com/r/plex)) might be able to assist you.
 

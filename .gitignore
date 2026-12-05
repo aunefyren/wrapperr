@@ -2,5 +2,8 @@ config/*
 !config/README.md
 wrapperr.exe
 wrapperr
-CLAUDE.md
 .claude/settings.local.json
+docker-test/data/
+docker-test/.env
+*.go text eol=lf
+*.sh text eol=lf

@@ -20,13 +20,13 @@ jobs:
           - goos: windows
             goarch: arm
     steps:
-    - uses: actions/checkout@v4
-    - uses: wangyoucao577/go-release-action@v1.53
+    - uses: actions/checkout@v7
+    - uses: wangyoucao577/go-release-action@v1.55
       with:
         github_token: ${{ secrets.GIT_HUB_TOKEN }}
         goos: ${{ matrix.goos }}
         goarch: ${{ matrix.goarch }}
-        goversion: "1.25.0"
+        goversion: "1.27"
         binary_name: "wrapperr"
         ldflags: "-s -w"
         extra_files: README.md config web CODE_OF_CONDUCT.md Dockerfile files
