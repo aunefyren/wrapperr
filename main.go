@@ -29,8 +29,9 @@ func main() {
 	utilities.PrintASCII()
 	gin.SetMode(gin.ReleaseMode)
 
-	// Create and define file for logging
-	logFile, err := os.OpenFile("config/wrapperr.log", os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0666)
+	// Create and define file for logging. The log holds client IPs and user
+	// names, so only the owner may read it.
+	logFile, err := os.OpenFile("config/wrapperr.log", os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0600)
 	if err != nil {
 		fmt.Println("Failed to load log file. Error: " + err.Error())
 		os.Exit(1)
