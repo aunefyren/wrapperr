@@ -1,33 +1,45 @@
 function loadAdminPage() {
     var html = `
-
         <div id="myModal" class="modal">
             <div class="modal-content">
-                <span class="close" data-action="closeModal">&times;</span>
+                <button type="button" class="close" data-action="closeModal" aria-label="Close">&times;</button>
                 <div id="modal-content-real"></div>
             </div>
         </div>
+    `;
 
-        <div class="form-group newline">
-            <button class="form-control btn" name="admin_menu_return_button" id="admin_menu_return_button" data-action="AdminPageRedirect"><img src="${root}/assets/trash.svg" class="btn_logo"></img><p2 id="admin_menu_return_button_text">Return</p2></button>
-        </div>
+    html += adminPageHeaderHtml();
 
-        <div class="form-group newline">
-            <hr>
-        </div>
+    html += '<div class="form-group newline">';
+    html += buttonHtml({label: "Sync with Tautulli", icon: "synchronize.svg", id: "tautulliSyncButton", action: "syncTautulli", type: "submit"});
+    html += '</div>';
 
-        <div class="form-group newline">
-            <button class="form-control btn" type="submit" name="tautulliSyncButton" id="tautulliSyncButton" data-action="syncTautulli"><img src="${root}/assets/synchronize.svg" class="btn_logo"></img><p2 id="tautulliSyncButtonImage">Sync with Tautulli</p2></button>
-        </div>
+    html += adminFormMessageHtml('users_message');
 
+    html += `
         <div class='form-group newline'>
             <h3>
                 Wrapperr users
             </h3>
         </div>
 
-        <div class="users-module" id="users-module">
-
+        <div class="table-scroll table-scroll-tall">
+            <table class="data-table data-table-centered users-table">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Username</th>
+                        <th>Friendly name</th>
+                        <th>Email</th>
+                        <th>Active</th>
+                        <th>Tautulli servers</th>
+                        <th>Ignore user</th>
+                        <th>History</th>
+                        <th>View as user</th>
+                    </tr>
+                </thead>
+                <tbody id="users-module"></tbody>
+            </table>
         </div>
     `;
 
@@ -42,13 +54,13 @@ function getUsers() {
 			try {
                 var result= JSON.parse(this.responseText);
             } catch(error) {
-                alert('Failed to parse API response.');
+                showFormMessage('users_message', 'Failed to parse API response.', 'error');
                 console.log('Failed to parse API response. Error: ' + this.responseText);
                 return;
             }
 
             if(result.error) {
-                alert(result.error);
+                showFormMessage('users_message', result.error, 'error');
             } else {
                 placeUsers(result.data);
             }
@@ -63,95 +75,48 @@ function getUsers() {
 }
 
 function placeUsers(usersArray) {
-    userModule = document.getElementById("users-module")
-
-    userModule.innerHTML = `
-        <div class="user-headers">
-            <div class="user-header-short">ID</div>
-            <div class="user-header">Username</div>
-            <div class="user-header">Friendly name</div>
-            <div class="user-header">Email</div>
-            <div class="user-header-short">Active</div>
-            <div class="user-header">Tautulli servers</div>
-            <div class="user-header-short">Ignore user</div>
-            <div class="user-header-short">History</div>
-            <div class="user-header-short">View As User</div>
-        </div>
-    `;
+    var rows = "";
 
     usersArray.forEach(user => {
         // User names, emails and server names come from Tautulli and Plex, so
         // they are escaped. The ID is forced to a number for the handlers below.
         var userId = Number(user.user_id);
-        var historyDiv = "";
+
+        var historyButton = "";
         if(user.wrappings.length > 0) {
-            historyDiv = `
-            <div class="user-logbutton">
-                <button class="form-control btn" name="historyButton" id="historyButton" data-action="getHistory" data-user-id="${userId}" style="width: 2em; height: 2em; padding: 0.25em;"><img src="${root}/assets/document.svg" class="btn_solo"></img><p2 id="historyButtonImage"></p2></button>
-            </div>
-            `;
-        } else {
-            historyDiv = `
-            <div class="user-logbutton">
-            </div>
-            `;
+            historyButton = iconButtonHtml({icon: "document.svg", title: "Show when this user unwrapped", action: "getHistory", data: {userId: userId}});
         }
 
-        var wrappedDiv = "";
+        var wrappedButton = "";
         if(user.user_active) {
-            wrappedDiv = `
-            <div class="user-logbutton">
-                <button class="form-control btn" name="wrappedButton" id="wrappedButton_${userId}" data-action="viewUserWrapped" data-user-id="${userId}" style="width: 2em; height: 2em; padding: 0.25em;" title="View Wrapped As User"><img src="${root}/assets/gift_icon.svg" class="btn_solo"></img><p2 id="wrappedButtonImage"></p2></button>
-            </div>
-            `;
-        } else {
-            wrappedDiv = `
-            <div class="user-logbutton">
-            </div>
-            `;
+            wrappedButton = iconButtonHtml({icon: "gift_icon.svg", title: "View the wrapped page as this user", action: "viewUserWrapped", id: "wrappedButton_" + userId, data: {userId: userId}});
         }
 
-        var active_state_class = ""
-        if(user.user_active) {
-            active_state_class = "user-active-true"
-        } else {
-            active_state_class = "user-active-false"
-        }
+        var activeClass = user.user_active ? "user-active-true" : "user-active-false";
 
-        var tautulliServersString = ""
+        var servers = "";
         user.user_tautulli_servers.forEach(server => {
-            tautulliServersString += `<div class="tautulli-server-badge" title="${escapeHtml(server)}">${escapeHtml(server)}</div>`
+            servers += `<div class="tautulli-server-badge" title="${escapeHtml(server)}">${escapeHtml(server)}</div>`;
         });
 
-        var ignoredUserString = ""
-        if(user.user_ignore) {
-            ignoredUserString = "checked"
-        } 
+        var ignoredChecked = user.user_ignore ? "checked" : "";
 
-        var html = `
-            <div class="user-object">
-                <div class="user-details">
-                    <div class="user-userid">${escapeHtml(user.user_id)}</div>
-                    <div class="user-username">${escapeHtml(user.user_name)}</div>
-                    <div class="user-friendlyname">${escapeHtml(user.user_friendly_name)}</div>
-                    <div class="user-email">${escapeHtml(user.user_email)}</div>
-                    <div class="user-active">
-                        <div class="${active_state_class}">
-                            ${user.user_active === true}
-                        </div>
-                    </div>
-                    <div class="user-tautulli-servers">${tautulliServersString}</div>
-                    <div class="user-ignore">
-                        <input style="margin: auto;" class="clickable" type="checkbox" id="ignore_user_check_${userId}" name="ignore_user_check_${userId}" data-action="toggleUserIgnore" data-user-id="${userId}" data-ignore="${user.user_ignore === true}" value="" ${ignoredUserString}>
-                    </div>
-                    ${historyDiv}
-                    ${wrappedDiv}
-                </div>
-            </div>
+        rows += `
+            <tr>
+                <td>${escapeHtml(user.user_id)}</td>
+                <td>${escapeHtml(user.user_name)}</td>
+                <td>${escapeHtml(user.user_friendly_name)}</td>
+                <td>${escapeHtml(user.user_email)}</td>
+                <td><div class="${activeClass}">${user.user_active === true}</div></td>
+                <td>${servers}</td>
+                <td><input type="checkbox" id="ignore_user_check_${userId}" name="ignore_user_check_${userId}" aria-label="Ignore user ${escapeHtml(user.user_name)}" data-action="toggleUserIgnore" data-user-id="${userId}" data-ignore="${user.user_ignore === true}" ${ignoredChecked}></td>
+                <td>${historyButton}</td>
+                <td>${wrappedButton}</td>
+            </tr>
         `;
-
-        userModule.innerHTML += html;
     });
+
+    document.getElementById("users-module").innerHTML = rows;
 }
 
 function getHistory(userId) {
@@ -161,13 +126,13 @@ function getHistory(userId) {
 			try {
                 var result= JSON.parse(this.responseText);
             } catch(error) {
-                alert('Failed to parse API response.');
+                showFormMessage('users_message', 'Failed to parse API response.', 'error');
                 console.log('Failed to parse API response. Error: ' + this.responseText);
                 return;
             }
 
             if(result.error) {
-                alert(result.error);
+                showFormMessage('users_message', result.error, 'error');
             } else {
                 placeHistory(result.data);
             }
@@ -214,16 +179,16 @@ function syncTautulli() {
 			try {
                 var result= JSON.parse(this.responseText);
             } catch(error) {
-                alert('Failed to parse API response.');
+                showFormMessage('users_message', 'Failed to parse API response.', 'error');
                 console.log('Failed to parse API response. Error: ' + this.responseText);
                 return;
             }
 
             if(result.error) {
-                alert(result.error);
+                showFormMessage('users_message', result.error, 'error');
             } else {
                 placeUsers(result.data);
-                alert(result.message)
+                showFormMessage('users_message', result.message, 'success');
             }
         }
         
@@ -237,6 +202,7 @@ function syncTautulli() {
 
 function toggleUserIgnore(userId, currentIgnoreValue) {
     if(!confirm("Are you sure? The cache will be deleted for it to take effect.")) {
+        document.getElementById("ignore_user_check_" + userId).checked = currentIgnoreValue;
         return;
     }
 
@@ -253,14 +219,14 @@ function toggleUserIgnore(userId, currentIgnoreValue) {
 			try {
                 var result= JSON.parse(this.responseText);
             } catch(error) {
-                alert('Failed to parse API response.');
+                showFormMessage('users_message', 'Failed to parse API response.', 'error');
                 console.log('Failed to parse API response. Error: ' + this.responseText);
                 return;
             }
 
             if(result.error) {
                 document.getElementById("ignore_user_check_" + userId).checked = currentIgnoreValue;
-                alert(result.error);
+                showFormMessage('users_message', result.error, 'error');
             }
         }
         
@@ -280,13 +246,13 @@ function viewUserWrapped(userId) {
             try {
                 var result = JSON.parse(this.responseText);
             } catch(error) {
-                alert('Failed to parse API response.');
+                showFormMessage('users_message', 'Failed to parse API response.', 'error');
                 console.log('Failed to parse API response. Error: ' + this.responseText);
                 return;
             }
 
             if(result.error) {
-                alert(result.error);
+                showFormMessage('users_message', result.error, 'error');
             } else {
                 // Store the wrapped data in sessionStorage with a unique key
                 var dataKey = 'viewWrappedAsUser_' + Date.now() + '_' + userId;

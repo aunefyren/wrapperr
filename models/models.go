@@ -124,6 +124,72 @@ type WrapperrCustomize struct {
 	WrapperrSecondPlural                        string `json:"wrapperr_second_plural"`
 	WrapperrSortPlays                           string `json:"wrapperr_sort_plays"`
 	WrapperrSortDuration                        string `json:"wrapperr_sort_duration"`
+
+	// Wording of the front page, the share-link box and the wrapped page's
+	// buttons and errors (STYLE_GUIDE.md §6). Listed in pageTextFields.
+	WrapperrPlexSignIn             string `json:"wrapperr_plex_sign_in"`
+	WrapperrLoading                string `json:"wrapperr_loading"`
+	WrapperrUnwrap                 string `json:"wrapperr_unwrap"`
+	WrapperrSignOut                string `json:"wrapperr_sign_out"`
+	WrapperrSearchEmpty            string `json:"wrapperr_search_empty"`
+	WrapperrNotConfigured          string `json:"wrapperr_not_configured"`
+	WrapperrPopupBlocked           string `json:"wrapperr_popup_blocked"`
+	WrapperrPlexError              string `json:"wrapperr_plex_error"`
+	WrapperrApiError               string `json:"wrapperr_api_error"`
+	WrapperrShareButton            string `json:"wrapperr_share_button"`
+	WrapperrReturn                 string `json:"wrapperr_return"`
+	WrapperrShareLinkTitle         string `json:"wrapperr_share_link_title"`
+	WrapperrShareLinkCopy          string `json:"wrapperr_share_link_copy"`
+	WrapperrShareLinkOpen          string `json:"wrapperr_share_link_open"`
+	WrapperrShareLinkDelete        string `json:"wrapperr_share_link_delete"`
+	WrapperrShareLinkDeleteConfirm string `json:"wrapperr_share_link_delete_confirm"`
+	WrapperrShareLinkCopied        string `json:"wrapperr_share_link_copied"`
+	WrapperrShareLinkCopyFailed    string `json:"wrapperr_share_link_copy_failed"`
+}
+
+// pageTextFields maps the JSON name of each page-text field to the field.
+func (c *WrapperrCustomize) pageTextFields() map[string]*string {
+	return map[string]*string{
+		"wrapperr_plex_sign_in":              &c.WrapperrPlexSignIn,
+		"wrapperr_loading":                   &c.WrapperrLoading,
+		"wrapperr_unwrap":                    &c.WrapperrUnwrap,
+		"wrapperr_sign_out":                  &c.WrapperrSignOut,
+		"wrapperr_search_empty":              &c.WrapperrSearchEmpty,
+		"wrapperr_not_configured":            &c.WrapperrNotConfigured,
+		"wrapperr_popup_blocked":             &c.WrapperrPopupBlocked,
+		"wrapperr_plex_error":                &c.WrapperrPlexError,
+		"wrapperr_api_error":                 &c.WrapperrApiError,
+		"wrapperr_share_button":              &c.WrapperrShareButton,
+		"wrapperr_return":                    &c.WrapperrReturn,
+		"wrapperr_share_link_title":          &c.WrapperrShareLinkTitle,
+		"wrapperr_share_link_copy":           &c.WrapperrShareLinkCopy,
+		"wrapperr_share_link_open":           &c.WrapperrShareLinkOpen,
+		"wrapperr_share_link_delete":         &c.WrapperrShareLinkDelete,
+		"wrapperr_share_link_delete_confirm": &c.WrapperrShareLinkDeleteConfirm,
+		"wrapperr_share_link_copied":         &c.WrapperrShareLinkCopied,
+		"wrapperr_share_link_copy_failed":    &c.WrapperrShareLinkCopyFailed,
+	}
+}
+
+// PageText returns the page-text fields keyed by JSON name. The front page
+// gets them in the version reply, before any statistics are loaded; share
+// links use them too, so links made before a field existed still get it.
+func (c WrapperrCustomize) PageText() map[string]string {
+	text := map[string]string{}
+	for name, field := range c.pageTextFields() {
+		text[name] = *field
+	}
+	return text
+}
+
+// FillEmptyPageText sets every empty page-text field to its default.
+func (c *WrapperrCustomize) FillEmptyPageText(defaults WrapperrCustomize) {
+	defaultFields := defaults.pageTextFields()
+	for name, field := range c.pageTextFields() {
+		if *field == "" {
+			*field = *defaultFields[name]
+		}
+	}
 }
 
 type MovieBirthDecadeResult struct {
@@ -151,21 +217,22 @@ type ShowBirthDecadeResult struct {
 }
 
 type WrapperrVersion struct {
-	WrapperrVersion              string `json:"wrapperr_version"`
-	ApplicationName              string `json:"application_name"`
-	PlexAuth                     bool   `json:"plex_auth"`
-	WrapperrFrontPageTitle       string `json:"wrapperr_front_page_title"`
-	WrapperrFrontPageSubtitle    string `json:"wrapperr_front_page_subtitle"`
-	WrapperrFrontPageSearchTitle string `json:"wrapperr_front_page_search_title"`
-	WrapperrRoot                 string `json:"wrapperr_root"`
-	ClientKey                    string `json:"client_key"`
-	WrapperrConfigured           bool   `json:"wrapperr_configured"`
-	WinterTheme                  bool   `json:"winter_theme"`
-	BasicAuth                    bool   `json:"basic_auth"`
-	PlexPublicURL                string `json:"plex_public_url,omitempty"`
-	UserSession                  bool   `json:"user_session"`
-	Message                      string `json:"message"`
-	Error                        bool   `json:"error"`
+	WrapperrVersion              string            `json:"wrapperr_version"`
+	ApplicationName              string            `json:"application_name"`
+	PlexAuth                     bool              `json:"plex_auth"`
+	WrapperrFrontPageTitle       string            `json:"wrapperr_front_page_title"`
+	WrapperrFrontPageSubtitle    string            `json:"wrapperr_front_page_subtitle"`
+	WrapperrFrontPageSearchTitle string            `json:"wrapperr_front_page_search_title"`
+	WrapperrText                 map[string]string `json:"wrapperr_text"`
+	WrapperrRoot                 string            `json:"wrapperr_root"`
+	ClientKey                    string            `json:"client_key"`
+	WrapperrConfigured           bool              `json:"wrapperr_configured"`
+	WinterTheme                  bool              `json:"winter_theme"`
+	BasicAuth                    bool              `json:"basic_auth"`
+	PlexPublicURL                string            `json:"plex_public_url,omitempty"`
+	UserSession                  bool              `json:"user_session"`
+	Message                      string            `json:"message"`
+	Error                        bool              `json:"error"`
 }
 
 type WrapperrFunctions struct {

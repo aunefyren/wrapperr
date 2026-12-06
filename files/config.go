@@ -604,6 +604,15 @@ func loadConfigFromDisk() (config models.WrapperrConfig, err error) {
 	return config, nil
 }
 
+// DefaultCustomize returns wrapperr_customize from the embedded default config.
+func DefaultCustomize() (models.WrapperrCustomize, error) {
+	config_default := models.WrapperrConfig{}
+	if err := json.Unmarshal(defaultConfigJSON, &config_default); err != nil {
+		return models.WrapperrCustomize{}, err
+	}
+	return config_default.WrapperrCustomize, nil
+}
+
 func BackUpConfig(ConfigPath string) (string, error) {
 	new_save_loc := ConfigPath + "." + uuid.NewString() + ".replaced"
 	err := os.Rename(config_path, new_save_loc)
@@ -1047,6 +1056,8 @@ func VerifyNonEmptyCustomValues(config models.WrapperrConfig, config_default mod
 	if config.WrapperrCustomize.WrapperrSortDuration == "" {
 		config.WrapperrCustomize.WrapperrSortDuration = config_default.WrapperrCustomize.WrapperrSortDuration
 	}
+
+	config.WrapperrCustomize.FillEmptyPageText(config_default.WrapperrCustomize)
 
 	return config, nil
 

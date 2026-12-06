@@ -157,6 +157,8 @@ var wrapperr_second = '';
 var wrapperr_second_plural = '';
 var wrapperr_sort_plays = '';
 var wrapperr_sort_duration = '';
+// Public-page wording, keyed like pageTextDefaults (functions.js)
+var page_text = {};
 
 document.addEventListener('DOMContentLoaded', function() {
 

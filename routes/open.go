@@ -63,6 +63,7 @@ func ApiGetWrapperrVersion(context *gin.Context) {
 		WrapperrFrontPageTitle:       config.WrapperrCustomize.WrapperrFrontPageTitle,
 		WrapperrFrontPageSubtitle:    config.WrapperrCustomize.WrapperrFrontPageSubtitle,
 		WrapperrFrontPageSearchTitle: config.WrapperrCustomize.WrapperrFrontPageSearchTitle,
+		WrapperrText:                 config.WrapperrCustomize.PageText(),
 		ClientKey:                    config.ClientKey,
 		WrapperrConfigured:           configBool,
 		WinterTheme:                  config.WinterTheme,

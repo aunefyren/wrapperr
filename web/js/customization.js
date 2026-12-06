@@ -1,13 +1,30 @@
+// Fields of the "Custom page text" group: wording of the public pages'
+// buttons and messages (pageTextDefaults in functions.js).
+var pageTextFields = [
+    {key: "wrapperr_plex_sign_in", label: "'Sign in using Plex' button"},
+    {key: "wrapperr_unwrap", label: "'Unwrap' button (search mode)"},
+    {key: "wrapperr_sign_out", label: "'Sign out' button"},
+    {key: "wrapperr_loading", label: "Text while loading"},
+    {key: "wrapperr_share_button", label: "'Share wrapped page' button"},
+    {key: "wrapperr_return", label: "'Return' button"},
+    {key: "wrapperr_share_link_title", label: "Share link heading"},
+    {key: "wrapperr_share_link_copy", label: "Share link 'copy' button hint"},
+    {key: "wrapperr_share_link_open", label: "Share link 'open' button hint"},
+    {key: "wrapperr_share_link_delete", label: "Share link 'delete' button hint"},
+    {key: "wrapperr_share_link_delete_confirm", label: "Question before deleting a share link"},
+    {key: "wrapperr_share_link_copied", label: "Message after copying the link"},
+    {key: "wrapperr_share_link_copy_failed", label: "Message when copying fails"},
+    {key: "wrapperr_search_empty", label: "Error: empty search"},
+    {key: "wrapperr_not_configured", label: "Error: Wrapperr not set up"},
+    {key: "wrapperr_popup_blocked", label: "Error: Plex pop-up blocked"},
+    {key: "wrapperr_plex_error", label: "Error: Plex sign-in failed"},
+    {key: "wrapperr_api_error", label: "Error: unreadable server reply"}
+];
+
 function loadAdminPage() {
     topFunction();
 
-    var html = '<div class="form-group newline">';
-    html += `<button class="form-control btn" name="admin_menu_return_button" id="admin_menu_return_button" data-action="AdminPageRedirect"><img src="${root}/assets/trash.svg" class="btn_logo"></img><p2 id="admin_menu_return_button_text">Return</p2></button>`;
-    html += '</div>';
-
-    html += '<div class="form-group newline">';
-    html += '<hr>';
-    html += '</div>';
+    var html = adminPageHeaderHtml();
 
     html += '<form id="wrapperr_customization_form">'
 
@@ -52,7 +69,7 @@ function loadAdminPage() {
     html += '</div>';
 
     html += '<div class="form-group">';
-    html += '<label for="enable_posters" title="Display movie and TV show posters in statistics. Posters are downloaded from Tautulli and cached locally.">Enable Posters:<br>';
+    html += '<label for="enable_posters" title="Display movie and TV show posters in statistics. Posters are downloaded from Tautulli and cached locally.">Enable posters:<br>';
     html += '<input type="checkbox" class="form-control" id="enable_posters" ';
     if(enable_posters) {
         html += 'checked="' + enable_posters + '" ';
@@ -61,7 +78,7 @@ function loadAdminPage() {
     html += '</div>';
 
     html += '<div class="form-group">';
-    html += '<label for="poster_cache_max_age_days" title="Maximum age in days before posters are re-downloaded. Default: 30 days.">Poster Cache Age (days):<br>';
+    html += '<label for="poster_cache_max_age_days" title="Maximum age in days before posters are re-downloaded. Default: 30 days.">Poster cache age (days):<br>';
     html += '<input type="number" class="form-control" id="poster_cache_max_age_days" value="' + escapeHtml(poster_cache_max_age_days) + '" min="1" max="365" autocomplete="off" placeholder="30" required /><br>';
     html += '</div>';
 
@@ -70,7 +87,7 @@ function loadAdminPage() {
     html += '</div>';
 
     html += '<div class="form-group newline">';
-    html += '<div class="warning">!<br>You can use string variables within the custom text.<br><a style="text-decoration: underline; cursor: pointer;" href="https://github.com/aunefyren/wrapperr/wiki/Wrapperr-customization" target="_blank">Read more here</a>.</div>';
+    html += '<div class="warning">!<br>You can use string variables within the custom text.<br><a href="https://github.com/aunefyren/wrapperr/wiki/Wrapperr-customization" target="_blank">Read more here</a>.</div>';
     html += '</div>';
 
     html += '<div class="form-group newline">';
@@ -79,17 +96,17 @@ function loadAdminPage() {
 
     html += '<div class="form-group">';
     html += '<label for="wrapperr_front_page_title" title="Introduction title that is shown on top of the front page.">Introduction title for the front page:<br>';
-    html += '<textarea cols="40" rows="5" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 5em;" id="wrapperr_front_page_title" name="wrapperr_front_page_title" value="" autocomplete="off"></textarea></label>';
+    html += '<textarea cols="40" rows="5" class="form-control textarea-tall" id="wrapperr_front_page_title" name="wrapperr_front_page_title" value="" autocomplete="off"></textarea></label>';
     html += '</div>';
 
     html += '<div class="form-group">';
     html += '<label for="wrapperr_front_page_subtitle" title="Introduction subtitle text that is shown on the front page.">Introduction subtitle for the front page:<br>';
-    html += '<textarea cols="40" rows="5" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 5em;" id="wrapperr_front_page_subtitle" name="wrapperr_front_page_subtitle" value="" autocomplete="off"></textarea></label>';
+    html += '<textarea cols="40" rows="5" class="form-control textarea-tall" id="wrapperr_front_page_subtitle" name="wrapperr_front_page_subtitle" value="" autocomplete="off"></textarea></label>';
     html += '</div>';
 
     html += '<div class="form-group">';
     html += '<label for="wrapperr_front_page_search_title" title="Introduction title that is shown when searching for a user.">Search title when searching (Non Plex-Auth):<br>';
-    html += '<textarea cols="40" rows="5" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 5em;" id="wrapperr_front_page_search_title" name="wrapperr_front_page_search_title" value="" autocomplete="off"></textarea></label>';
+    html += '<textarea cols="40" rows="5" class="form-control textarea-tall" id="wrapperr_front_page_search_title" name="wrapperr_front_page_search_title" value="" autocomplete="off"></textarea></label>';
     html += '</div>';
 
     html += '<div class="form-group newline">';
@@ -98,12 +115,12 @@ function loadAdminPage() {
 
     html += '<div class="form-group">';
     html += '<label for="stats_intro_title" title="Introduction title that is shown when the statistics are done loading.">Introduction title for statistics page:<br>';
-    html += '<textarea cols="40" rows="5" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 5em;" id="stats_intro_title" name="stats_intro_title" value="" autocomplete="off"></textarea></label>';
+    html += '<textarea cols="40" rows="5" class="form-control textarea-tall" id="stats_intro_title" name="stats_intro_title" value="" autocomplete="off"></textarea></label>';
     html += '</div>';
 
     html += '<div class="form-group">';
     html += '<label for="stats_intro_subtitle" title="Introduction subtitle text that is shown when the statistics are done loading. Could be used to inform about chosen timeframe.">Introduction subtitle for statistics page:<br>';
-    html += '<textarea cols="40" rows="5" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 5em;" id="stats_intro_subtitle" name="stats_intro_subtitle" value="" autocomplete="off"></textarea></label>';
+    html += '<textarea cols="40" rows="5" class="form-control textarea-tall" id="stats_intro_subtitle" name="stats_intro_subtitle" value="" autocomplete="off"></textarea></label>';
     html += '</div>';
 
     html += '<div class="form-group newline">';
@@ -121,49 +138,49 @@ function loadAdminPage() {
 
     html += '<div class="form_hidden" id="get_user_movie_stats_custom">';
 
-        html += '<div class="form_block" id="plural">';
+        html += '<div class="form_block form_block-plural">';
         
             html += '<div class="form-group">';
             html += '<label for="get_user_movie_stats_title" title="Title on top of this section.">Movies title:<br>';
-            html += '<textarea cols="40" rows="2" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 2em;" id="get_user_movie_stats_title" name="get_user_movie_stats_title" value="" autocomplete="off"></textarea></label>';
+            html += '<textarea cols="40" rows="2" class="form-control" id="get_user_movie_stats_title" name="get_user_movie_stats_title" value="" autocomplete="off"></textarea></label>';
             html += '</div>';
 
             html += '<div class="form-group">';
             html += '<label for="get_user_movie_stats_subtitle" title="Subtitle underneath title on top of this section.">Movies subtitle:<br>';
-            html += '<textarea cols="40" rows="2" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 2em;" id="get_user_movie_stats_subtitle" name="get_user_movie_stats_subtitle" value="" autocomplete="off"></textarea></label>';
+            html += '<textarea cols="40" rows="2" class="form-control" id="get_user_movie_stats_subtitle" name="get_user_movie_stats_subtitle" value="" autocomplete="off"></textarea></label>';
             html += '</div>';
 
             html += '<div class="form-group">';
             html += '<label for="get_user_movie_stats_subsubtitle" title="Sub-subtitle underneath subtitle on top of this section.">Movies sub-subtitle:<br>';
-            html += '<textarea cols="40" rows="2" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 2em;" id="get_user_movie_stats_subsubtitle" name="get_user_movie_stats_subsubtitle" value="" autocomplete="off"></textarea></label>';
+            html += '<textarea cols="40" rows="2" class="form-control" id="get_user_movie_stats_subsubtitle" name="get_user_movie_stats_subsubtitle" value="" autocomplete="off"></textarea></label>';
             html += '</div>';
         
         html += '</div>';
 
-        html += '<div class="form_block" id="singular">';
+        html += '<div class="form_block form_block-singular">';
 
-            html += '<div class="form-group" id="singular">';
+            html += '<div class="form-group">';
             html += '<label for="get_user_movie_stats_subtitle_one" title="Subtitle underneath title on top of this section.">Movies subtitle for one movie:<br>';
-            html += '<textarea cols="40" rows="2" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 2em;" id="get_user_movie_stats_subtitle_one" name="get_user_movie_stats_subtitle_one" value="" autocomplete="off"></textarea></label>';
+            html += '<textarea cols="40" rows="2" class="form-control" id="get_user_movie_stats_subtitle_one" name="get_user_movie_stats_subtitle_one" value="" autocomplete="off"></textarea></label>';
             html += '</div>';
 
             html += '<div class="form-group">';
             html += '<label for="get_user_movie_stats_subsubtitle_one" title="Sub-subtitle underneath subtitle on top of this section.">Movies sub-subtitle for one movie:<br>';
-            html += '<textarea cols="40" rows="2" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 2em;" id="get_user_movie_stats_subsubtitle_one" name="get_user_movie_stats_subsubtitle_one" value="" autocomplete="off"></textarea></label>';
+            html += '<textarea cols="40" rows="2" class="form-control" id="get_user_movie_stats_subsubtitle_one" name="get_user_movie_stats_subsubtitle_one" value="" autocomplete="off"></textarea></label>';
             html += '</div>';
 
         html += '</div>';
 
-        html += '<div class="form_block" id="none">';
+        html += '<div class="form_block form_block-none">';
 
             html += '<div class="form-group">';
             html += '<label for="get_user_movie_stats_subtitle_none" title="Subtitle underneath title on top of this section.">Movies subtitle for no movies:<br>';
-            html += '<textarea cols="40" rows="2" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 2em;" id="get_user_movie_stats_subtitle_none" name="get_user_movie_stats_subtitle_none" value="" autocomplete="off"></textarea></label>';
+            html += '<textarea cols="40" rows="2" class="form-control" id="get_user_movie_stats_subtitle_none" name="get_user_movie_stats_subtitle_none" value="" autocomplete="off"></textarea></label>';
             html += '</div>';
 
             html += '<div class="form-group">';
             html += '<label for="get_user_movie_stats_subsubtitle_none" title="Sub-subtitle underneath subtitle on top of this section.">Movies sub-subtitle for no movies:<br>';
-            html += '<textarea cols="40" rows="2" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 2em;" id="get_user_movie_stats_subsubtitle_none" name="get_user_movie_stats_subsubtitle_none" value="" autocomplete="off"></textarea></label>';
+            html += '<textarea cols="40" rows="2" class="form-control" id="get_user_movie_stats_subsubtitle_none" name="get_user_movie_stats_subsubtitle_none" value="" autocomplete="off"></textarea></label>';
             html += '</div>';
 
         html += '</div>';
@@ -186,59 +203,59 @@ function loadAdminPage() {
         
             html += '<div class="form-group">';
             html += '<label for="get_user_movie_stats_movie_completion_title" title="Title stating the completion of the seen movie.">Movie completion title:<br>';
-            html += '<textarea cols="40" rows="2" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 2em;" id="get_user_movie_stats_movie_completion_title" name="get_user_movie_stats_movie_completion_title" value="" autocomplete="off"></textarea></label>';
+            html += '<textarea cols="40" rows="2" class="form-control" id="get_user_movie_stats_movie_completion_title" name="get_user_movie_stats_movie_completion_title" value="" autocomplete="off"></textarea></label>';
             html += '</div>';
 
             html += '<div class="form-group">';
             html += '<label for="get_user_movie_stats_movie_completion_title_plural" title="Title stating the average completion of the seen movies.">Movies average completion title:<br>';
-            html += '<textarea cols="40" rows="2" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 2em;" id="get_user_movie_stats_movie_completion_title_plural" name="get_user_movie_stats_movie_completion_title_plural" value="" autocomplete="off"></textarea></label>';
+            html += '<textarea cols="40" rows="2" class="form-control" id="get_user_movie_stats_movie_completion_title_plural" name="get_user_movie_stats_movie_completion_title_plural" value="" autocomplete="off"></textarea></label>';
             html += '</div>';
 
             html += '<div class="form-group">';
             html += '<label for="get_user_movie_stats_movie_completion_subtitle" title="Subtitle underneath the movie-completion title.">Movies/movie completion subtitle:<br>';
-            html += '<textarea cols="40" rows="2" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 2em;" id="get_user_movie_stats_movie_completion_subtitle" name="get_user_movie_stats_movie_completion_subtitle" value="" autocomplete="off"></textarea></label>';
+            html += '<textarea cols="40" rows="2" class="form-control" id="get_user_movie_stats_movie_completion_subtitle" name="get_user_movie_stats_movie_completion_subtitle" value="" autocomplete="off"></textarea></label>';
             html += '</div>';
         
         html += '</div>';
 
-        html += '<div class="form_block" id="plural">';
+        html += '<div class="form_block form_block-plural">';
         
             html += '<div class="form-group">';
             html += '<label for="get_user_movie_stats_pause_title" title="Title of the paused movie section.">Movie paused title:<br>';
-            html += '<textarea cols="40" rows="2" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 2em;" id="get_user_movie_stats_pause_title" name="get_user_movie_stats_pause_title" value="" autocomplete="off"></textarea></label>';
+            html += '<textarea cols="40" rows="2" class="form-control" id="get_user_movie_stats_pause_title" name="get_user_movie_stats_pause_title" value="" autocomplete="off"></textarea></label>';
             html += '</div>';
 
             html += '<div class="form-group">';
             html += '<label for="get_user_movie_stats_pause_subtitle" title="Subtitle of the paused movie section.">Movie paused subtitle:<br>';
-            html += '<textarea cols="40" rows="2" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 2em;" id="get_user_movie_stats_pause_subtitle" name="get_user_movie_stats_pause_subtitle" value="" autocomplete="off"></textarea></label>';
+            html += '<textarea cols="40" rows="2" class="form-control" id="get_user_movie_stats_pause_subtitle" name="get_user_movie_stats_pause_subtitle" value="" autocomplete="off"></textarea></label>';
             html += '</div>';
 
         html += '</div>';
         
-        html += '<div class="form_block" id="singular">';
+        html += '<div class="form_block form_block-singular">';
         
             html += '<div class="form-group">';
             html += '<label for="get_user_movie_stats_pause_title_one" title="Title of the paused movie section when one movie was watched, but still paused.">One movie paused title:<br>';
-            html += '<textarea cols="40" rows="2" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 2em;" id="get_user_movie_stats_pause_title_one" name="get_user_movie_stats_pause_title_one" value="" autocomplete="off"></textarea></label>';
+            html += '<textarea cols="40" rows="2" class="form-control" id="get_user_movie_stats_pause_title_one" name="get_user_movie_stats_pause_title_one" value="" autocomplete="off"></textarea></label>';
             html += '</div>';
 
             html += '<div class="form-group">';
             html += '<label for="get_user_movie_stats_pause_subtitle_one" title="Subtitle of the paused movie section when one movie was watched, but still paused paused.">One movie paused subtitle:<br>';
-            html += '<textarea cols="40" rows="2" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 2em;" id="get_user_movie_stats_pause_subtitle_one" name="get_user_movie_stats_pause_subtitle_one" value="" autocomplete="off"></textarea></label>';
+            html += '<textarea cols="40" rows="2" class="form-control" id="get_user_movie_stats_pause_subtitle_one" name="get_user_movie_stats_pause_subtitle_one" value="" autocomplete="off"></textarea></label>';
             html += '</div>';
         
         html += '</div>';
 
-        html += '<div class="form_block" id="none">';
+        html += '<div class="form_block form_block-none">';
         
             html += '<div class="form-group">';
             html += '<label for="get_user_movie_stats_pause_title_none" title="Title of the paused movie section when no movies were ever paused.">No movie paused title:<br>';
-            html += '<textarea cols="40" rows="2" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 2em;" id="get_user_movie_stats_pause_title_none" name="get_user_movie_stats_pause_title_none" value="" autocomplete="off"></textarea></label>';
+            html += '<textarea cols="40" rows="2" class="form-control" id="get_user_movie_stats_pause_title_none" name="get_user_movie_stats_pause_title_none" value="" autocomplete="off"></textarea></label>';
             html += '</div>';
 
             html += '<div class="form-group">';
             html += '<label for="get_user_movie_stats_pause_subtitle_none" title="Subtitle of the paused movie section when no movies were ever paused.">No movie paused subtitle:<br>';
-            html += '<textarea cols="40" rows="2" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 2em;" id="get_user_movie_stats_pause_subtitle_none" name="get_user_movie_stats_pause_subtitle_none" value="" autocomplete="off"></textarea></label>';
+            html += '<textarea cols="40" rows="2" class="form-control" id="get_user_movie_stats_pause_subtitle_none" name="get_user_movie_stats_pause_subtitle_none" value="" autocomplete="off"></textarea></label>';
             html += '</div>';
         
         html += '</div>';
@@ -247,27 +264,27 @@ function loadAdminPage() {
         
             html += '<div class="form-group">';
             html += '<label for="get_user_movie_stats_oldest_title" title="Title of the oldest movie section.">Movie oldest title:<br>';
-            html += '<textarea cols="40" rows="2" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 2em;" id="get_user_movie_stats_oldest_title" name="get_user_movie_stats_oldest_title" value="" autocomplete="off"></textarea></label>';
+            html += '<textarea cols="40" rows="2" class="form-control" id="get_user_movie_stats_oldest_title" name="get_user_movie_stats_oldest_title" value="" autocomplete="off"></textarea></label>';
             html += '</div>';
 
             html += '<div class="form-group">';
             html += '<label for="get_user_movie_stats_oldest_subtitle" title="Subtitle of the oldest movie section. Applied if the other specific ones are not applicable.">Movie oldest subtitle:<br>';
-            html += '<textarea cols="40" rows="2" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 2em;" id="get_user_movie_stats_oldest_subtitle" name="get_user_movie_stats_oldest_subtitle" value="" autocomplete="off"></textarea></label>';
+            html += '<textarea cols="40" rows="2" class="form-control" id="get_user_movie_stats_oldest_subtitle" name="get_user_movie_stats_oldest_subtitle" value="" autocomplete="off"></textarea></label>';
             html += '</div>';
 
             html += '<div class="form-group">';
             html += '<label for="get_user_movie_stats_oldest_subtitle_pre_1950" title="Subtitle of the oldest movie section. Applied if movie is older than 1950.">Movie oldest subtitle (<1950):<br>';
-            html += '<textarea cols="40" rows="2" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 2em;" id="get_user_movie_stats_oldest_subtitle_pre_1950" name="get_user_movie_stats_oldest_subtitle_pre_1950" value="" autocomplete="off"></textarea></label>';
+            html += '<textarea cols="40" rows="2" class="form-control" id="get_user_movie_stats_oldest_subtitle_pre_1950" name="get_user_movie_stats_oldest_subtitle_pre_1950" value="" autocomplete="off"></textarea></label>';
             html += '</div>';
 
             html += '<div class="form-group">';
             html += '<label for="get_user_movie_stats_oldest_subtitle_pre_1975" title="Subtitle of the oldest movie section. Applied if movie is older than 1975.">Movie oldest subtitle (<1975):<br>';
-            html += '<textarea cols="40" rows="2" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 2em;" id="get_user_movie_stats_oldest_subtitle_pre_1975" name="get_user_movie_stats_oldest_subtitle_pre_1975" value="" autocomplete="off"></textarea></label>';
+            html += '<textarea cols="40" rows="2" class="form-control" id="get_user_movie_stats_oldest_subtitle_pre_1975" name="get_user_movie_stats_oldest_subtitle_pre_1975" value="" autocomplete="off"></textarea></label>';
             html += '</div>';
 
             html += '<div class="form-group">';
             html += '<label for="get_user_movie_stats_oldest_subtitle_pre_2000" title="Subtitle of the oldest movie section. Applied if movie is older than 2000.">Movie oldest subtitle (<2000):<br>';
-            html += '<textarea cols="40" rows="2" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 2em;" id="get_user_movie_stats_oldest_subtitle_pre_2000" name="get_user_movie_stats_oldest_subtitle_pre_2000" value="" autocomplete="off"></textarea></label>';
+            html += '<textarea cols="40" rows="2" class="form-control" id="get_user_movie_stats_oldest_subtitle_pre_2000" name="get_user_movie_stats_oldest_subtitle_pre_2000" value="" autocomplete="off"></textarea></label>';
             html += '</div>';
         
         html += '</div>';
@@ -276,7 +293,7 @@ function loadAdminPage() {
 
             html += '<div class="form-group">';
             html += '<label for="get_user_movie_stats_spent_title" title="Title of the time spent on movies section.">Movie spent title:<br>';
-            html += '<textarea cols="40" rows="2" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 2em;" id="get_user_movie_stats_spent_title" name="get_user_movie_stats_spent_title" value="" autocomplete="off"></textarea></label>';
+            html += '<textarea cols="40" rows="2" class="form-control" id="get_user_movie_stats_spent_title" name="get_user_movie_stats_spent_title" value="" autocomplete="off"></textarea></label>';
             html += '</div>';
 
         html += '</div>';
@@ -285,42 +302,42 @@ function loadAdminPage() {
 
             html += '<div class="form-group">';
             html += '<label for="get_user_movie_stats_birth_decade_title" title="Title for the birth decade prediction section (normal case).">Movie birth decade title:<br>';
-            html += '<textarea cols="40" rows="2" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 2em;" id="get_user_movie_stats_birth_decade_title" name="get_user_movie_stats_birth_decade_title" value="" autocomplete="off"></textarea></label>';
+            html += '<textarea cols="40" rows="2" class="form-control" id="get_user_movie_stats_birth_decade_title" name="get_user_movie_stats_birth_decade_title" value="" autocomplete="off"></textarea></label>';
             html += '</div>';
 
             html += '<div class="form-group">';
             html += '<label for="get_user_movie_stats_birth_decade_subtitle" title="Subtitle for the birth decade prediction section (normal case).">Movie birth decade subtitle:<br>';
-            html += '<textarea cols="40" rows="2" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 2em;" id="get_user_movie_stats_birth_decade_subtitle" name="get_user_movie_stats_birth_decade_subtitle" value="" autocomplete="off"></textarea></label>';
+            html += '<textarea cols="40" rows="2" class="form-control" id="get_user_movie_stats_birth_decade_subtitle" name="get_user_movie_stats_birth_decade_subtitle" value="" autocomplete="off"></textarea></label>';
             html += '</div>';
 
             html += '<div class="form-group">';
             html += '<label for="get_user_movie_stats_birth_decade_title_recent" title="Title for birth decade when peak year is very recent (time traveler case).">Movie birth decade title (recent):<br>';
-            html += '<textarea cols="40" rows="2" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 2em;" id="get_user_movie_stats_birth_decade_title_recent" name="get_user_movie_stats_birth_decade_title_recent" value="" autocomplete="off"></textarea></label>';
+            html += '<textarea cols="40" rows="2" class="form-control" id="get_user_movie_stats_birth_decade_title_recent" name="get_user_movie_stats_birth_decade_title_recent" value="" autocomplete="off"></textarea></label>';
             html += '</div>';
 
             html += '<div class="form-group">';
             html += '<label for="get_user_movie_stats_birth_decade_subtitle_recent" title="Subtitle for birth decade when peak year is very recent.">Movie birth decade subtitle (recent):<br>';
-            html += '<textarea cols="40" rows="2" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 2em;" id="get_user_movie_stats_birth_decade_subtitle_recent" name="get_user_movie_stats_birth_decade_subtitle_recent" value="" autocomplete="off"></textarea></label>';
+            html += '<textarea cols="40" rows="2" class="form-control" id="get_user_movie_stats_birth_decade_subtitle_recent" name="get_user_movie_stats_birth_decade_subtitle_recent" value="" autocomplete="off"></textarea></label>';
             html += '</div>';
 
             html += '<div class="form-group">';
             html += '<label for="get_user_movie_stats_birth_decade_title_ancient" title="Title for birth decade when calculated age is very old.">Movie birth decade title (ancient):<br>';
-            html += '<textarea cols="40" rows="2" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 2em;" id="get_user_movie_stats_birth_decade_title_ancient" name="get_user_movie_stats_birth_decade_title_ancient" value="" autocomplete="off"></textarea></label>';
+            html += '<textarea cols="40" rows="2" class="form-control" id="get_user_movie_stats_birth_decade_title_ancient" name="get_user_movie_stats_birth_decade_title_ancient" value="" autocomplete="off"></textarea></label>';
             html += '</div>';
 
             html += '<div class="form-group">';
             html += '<label for="get_user_movie_stats_birth_decade_subtitle_ancient" title="Subtitle for birth decade when calculated age is very old.">Movie birth decade subtitle (ancient):<br>';
-            html += '<textarea cols="40" rows="2" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 2em;" id="get_user_movie_stats_birth_decade_subtitle_ancient" name="get_user_movie_stats_birth_decade_subtitle_ancient" value="" autocomplete="off"></textarea></label>';
+            html += '<textarea cols="40" rows="2" class="form-control" id="get_user_movie_stats_birth_decade_subtitle_ancient" name="get_user_movie_stats_birth_decade_subtitle_ancient" value="" autocomplete="off"></textarea></label>';
             html += '</div>';
 
             html += '<div class="form-group">';
             html += '<label for="get_user_movie_stats_birth_decade_title_error" title="Title for birth decade when not enough data is available.">Movie birth decade title (error):<br>';
-            html += '<textarea cols="40" rows="2" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 2em;" id="get_user_movie_stats_birth_decade_title_error" name="get_user_movie_stats_birth_decade_title_error" value="" autocomplete="off"></textarea></label>';
+            html += '<textarea cols="40" rows="2" class="form-control" id="get_user_movie_stats_birth_decade_title_error" name="get_user_movie_stats_birth_decade_title_error" value="" autocomplete="off"></textarea></label>';
             html += '</div>';
 
             html += '<div class="form-group">';
             html += '<label for="get_user_movie_stats_birth_decade_subtitle_error" title="Subtitle for birth decade when not enough data is available.">Movie birth decade subtitle (error):<br>';
-            html += '<textarea cols="40" rows="2" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 2em;" id="get_user_movie_stats_birth_decade_subtitle_error" name="get_user_movie_stats_birth_decade_subtitle_error" value="" autocomplete="off"></textarea></label>';
+            html += '<textarea cols="40" rows="2" class="form-control" id="get_user_movie_stats_birth_decade_subtitle_error" name="get_user_movie_stats_birth_decade_subtitle_error" value="" autocomplete="off"></textarea></label>';
             html += '</div>';
 
             html += '<div class="form-group">';
@@ -338,7 +355,7 @@ function loadAdminPage() {
     html += '</div>';
 
     html += '<div class="form-group newline">';
-    html += `<button class="form-control btn" name="get_user_movie_stats_custom_button" id="get_user_movie_stats_custom_button" data-action="toggle_hidden_form" data-target="get_user_movie_stats_custom"><img src="${root}/assets/tweak.svg" class="btn_logo"></img><p2 id="get_user_movie_stats_custom_button_text">Custom text</p2></button>`;
+    html += buttonHtml({label: "Custom text", icon: "tweak.svg", id: "get_user_movie_stats_custom_button", action: "toggle_hidden_form", data: {target: "get_user_movie_stats_custom"}});
     html += '</div>';
 
     html += '<div class="form-group">';
@@ -386,49 +403,49 @@ function loadAdminPage() {
 
     html += '<div class="form_hidden" id="get_user_show_stats_custom">';
 
-        html += '<div class="form_block" id="plural">';
+        html += '<div class="form_block form_block-plural">';
         
             html += '<div class="form-group">';
             html += '<label for="get_user_show_stats_title" title="Title on top of this section.">Shows title:<br>';
-            html += '<textarea cols="40" rows="2" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 2em;" id="get_user_show_stats_title" name="get_user_show_stats_title" value="" autocomplete="off"></textarea></label>';
+            html += '<textarea cols="40" rows="2" class="form-control" id="get_user_show_stats_title" name="get_user_show_stats_title" value="" autocomplete="off"></textarea></label>';
             html += '</div>';
 
             html += '<div class="form-group">';
             html += '<label for="get_user_show_stats_subtitle" title="Subtitle underneath title on top of this section.">Shows subtitle:<br>';
-            html += '<textarea cols="40" rows="2" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 2em;" id="get_user_show_stats_subtitle" name="get_user_show_stats_subtitle" value="" autocomplete="off"></textarea></label>';
+            html += '<textarea cols="40" rows="2" class="form-control" id="get_user_show_stats_subtitle" name="get_user_show_stats_subtitle" value="" autocomplete="off"></textarea></label>';
             html += '</div>';
 
             html += '<div class="form-group">';
             html += '<label for="get_user_show_stats_subsubtitle" title="Sub-subtitle underneath subtitle on top of this section.">Shows sub-subtitle:<br>';
-            html += '<textarea cols="40" rows="2" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 2em;" id="get_user_show_stats_subsubtitle" name="get_user_show_stats_subsubtitle" value="" autocomplete="off"></textarea></label>';
+            html += '<textarea cols="40" rows="2" class="form-control" id="get_user_show_stats_subsubtitle" name="get_user_show_stats_subsubtitle" value="" autocomplete="off"></textarea></label>';
             html += '</div>';
         
         html += '</div>';
 
-        html += '<div class="form_block" id="singular">';
+        html += '<div class="form_block form_block-singular">';
 
             html += '<div class="form-group">';
             html += '<label for="get_user_show_stats_subtitle_one" title="Subtitle underneath title on top of this section.">Shows subtitle for one show:<br>';
-            html += '<textarea cols="40" rows="2" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 2em;" id="get_user_show_stats_subtitle_one" name="get_user_show_stats_subtitle_one" value="" autocomplete="off"></textarea></label>';
+            html += '<textarea cols="40" rows="2" class="form-control" id="get_user_show_stats_subtitle_one" name="get_user_show_stats_subtitle_one" value="" autocomplete="off"></textarea></label>';
             html += '</div>';
 
             html += '<div class="form-group">';
             html += '<label for="get_user_show_stats_subsubtitle_one" title="Sub-subtitle underneath subtitle on top of this section.">Shows sub-subtitle for one show:<br>';
-            html += '<textarea cols="40" rows="2" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 2em;" id="get_user_show_stats_subsubtitle_one" name="get_user_show_stats_subsubtitle_one" value="" autocomplete="off"></textarea></label>';
+            html += '<textarea cols="40" rows="2" class="form-control" id="get_user_show_stats_subsubtitle_one" name="get_user_show_stats_subsubtitle_one" value="" autocomplete="off"></textarea></label>';
             html += '</div>';
 
         html += '</div>';
 
-        html += '<div class="form_block" id="none">';
+        html += '<div class="form_block form_block-none">';
 
             html += '<div class="form-group">';
             html += '<label for="get_user_show_stats_subtitle_none" title="Subtitle underneath title on top of this section.">Shows subtitle for no shows:<br>';
-            html += '<textarea cols="40" rows="2" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 2em;" id="get_user_show_stats_subtitle_none" name="get_user_show_stats_subtitle_none" value="" autocomplete="off"></textarea></label>';
+            html += '<textarea cols="40" rows="2" class="form-control" id="get_user_show_stats_subtitle_none" name="get_user_show_stats_subtitle_none" value="" autocomplete="off"></textarea></label>';
             html += '</div>';
 
             html += '<div class="form-group">';
             html += '<label for="get_user_show_stats_subsubtitle_none" title="Sub-subtitle underneath subtitle on top of this section.">Shows sub-subtitle for no shows:<br>';
-            html += '<textarea cols="40" rows="2" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 2em;" id="get_user_show_stats_subsubtitle_none" name="get_user_show_stats_subsubtitle_none" value="" autocomplete="off"></textarea></label>';
+            html += '<textarea cols="40" rows="2" class="form-control" id="get_user_show_stats_subsubtitle_none" name="get_user_show_stats_subsubtitle_none" value="" autocomplete="off"></textarea></label>';
             html += '</div>';
 
         html += '</div>';
@@ -451,12 +468,12 @@ function loadAdminPage() {
 
             html += '<div class="form-group">';
             html += '<label for="get_user_show_stats_most_played_title" title="Title on top of this section showing the top played episode.">Shows title for top episode:<br>';
-            html += '<textarea cols="40" rows="2" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 2em;" id="get_user_show_stats_most_played_title" name="get_user_show_stats_most_played_title" value="" autocomplete="off"></textarea></label>';
+            html += '<textarea cols="40" rows="2" class="form-control" id="get_user_show_stats_most_played_title" name="get_user_show_stats_most_played_title" value="" autocomplete="off"></textarea></label>';
             html += '</div>';
 
             html += '<div class="form-group">';
             html += '<label for="get_user_show_stats_most_played_subtitle" title="Subtitle underneath the title of this section.">Shows subtitle for top episode:<br>';
-            html += '<textarea cols="40" rows="2" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 2em;" id="get_user_show_stats_most_played_subtitle" name="get_user_show_stats_most_played_subtitle" value="" autocomplete="off"></textarea></label>';
+            html += '<textarea cols="40" rows="2" class="form-control" id="get_user_show_stats_most_played_subtitle" name="get_user_show_stats_most_played_subtitle" value="" autocomplete="off"></textarea></label>';
             html += '</div>';
 
         html += '</div>';
@@ -465,26 +482,26 @@ function loadAdminPage() {
 
             html += '<div class="form-group">';
             html += '<label for="get_user_show_stats_buddy_title" title="Title on top of this section showing the top show and the buddy who watches it as well.">Shows title buddy section:<br>';
-            html += '<textarea cols="40" rows="2" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 2em;" id="get_user_show_stats_buddy_title" name="get_user_show_stats_buddy_title" value="" autocomplete="off"></textarea></label>';
+            html += '<textarea cols="40" rows="2" class="form-control" id="get_user_show_stats_buddy_title" name="get_user_show_stats_buddy_title" value="" autocomplete="off"></textarea></label>';
             html += '</div>';
 
             html += '<div class="form-group">';
             html += '<label for="get_user_show_stats_buddy_subtitle" title="Subtitle underneath the title of this section.">Shows subtitle buddy section:<br>';
-            html += '<textarea cols="40" rows="2" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 2em;" id="get_user_show_stats_buddy_subtitle" name="get_user_show_stats_buddy_subtitle" value="" autocomplete="off"></textarea></label>';
+            html += '<textarea cols="40" rows="2" class="form-control" id="get_user_show_stats_buddy_subtitle" name="get_user_show_stats_buddy_subtitle" value="" autocomplete="off"></textarea></label>';
             html += '</div>';
 
         html += '</div>';
 
-        html += '<div class="form_block" id="none">';
+        html += '<div class="form_block form_block-none">';
 
             html += '<div class="form-group">';
             html += '<label for="get_user_show_stats_buddy_title_none" title="Title on top of this section showing the top show and the buddy who watches it as well, only, no buddy could be found.">Shows title buddy section (none):<br>';
-            html += '<textarea cols="40" rows="2" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 2em;" id="get_user_show_stats_buddy_title_none" name="get_user_show_stats_buddy_title_none" value="" autocomplete="off"></textarea></label>';
+            html += '<textarea cols="40" rows="2" class="form-control" id="get_user_show_stats_buddy_title_none" name="get_user_show_stats_buddy_title_none" value="" autocomplete="off"></textarea></label>';
             html += '</div>';
 
             html += '<div class="form-group">';
             html += '<label for="get_user_show_stats_buddy_subtitle_none" title="Subtitle underneath the title of this section.">Shows subtitle buddy section (none):<br>';
-            html += '<textarea cols="40" rows="2" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 2em;" id="get_user_show_stats_buddy_subtitle_none" name="get_user_show_stats_buddy_subtitle_none" value="" autocomplete="off"></textarea></label>';
+            html += '<textarea cols="40" rows="2" class="form-control" id="get_user_show_stats_buddy_subtitle_none" name="get_user_show_stats_buddy_subtitle_none" value="" autocomplete="off"></textarea></label>';
             html += '</div>';
 
         html += '</div>';
@@ -493,7 +510,7 @@ function loadAdminPage() {
 
             html += '<div class="form-group">';
             html += '<label for="get_user_show_stats_spent_title" title="Title of the time spent on shows section.">Show spent title:<br>';
-            html += '<textarea cols="40" rows="2" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 2em;" id="get_user_show_stats_spent_title" name="get_user_show_stats_spent_title" value="" autocomplete="off"></textarea></label>';
+            html += '<textarea cols="40" rows="2" class="form-control" id="get_user_show_stats_spent_title" name="get_user_show_stats_spent_title" value="" autocomplete="off"></textarea></label>';
             html += '</div>';
 
         html += '</div>';
@@ -502,42 +519,42 @@ function loadAdminPage() {
 
             html += '<div class="form-group">';
             html += '<label for="get_user_show_stats_birth_decade_title" title="Title for the birth decade prediction section (normal case).">Show birth decade title:<br>';
-            html += '<textarea cols="40" rows="2" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 2em;" id="get_user_show_stats_birth_decade_title" name="get_user_show_stats_birth_decade_title" value="" autocomplete="off"></textarea></label>';
+            html += '<textarea cols="40" rows="2" class="form-control" id="get_user_show_stats_birth_decade_title" name="get_user_show_stats_birth_decade_title" value="" autocomplete="off"></textarea></label>';
             html += '</div>';
 
             html += '<div class="form-group">';
             html += '<label for="get_user_show_stats_birth_decade_subtitle" title="Subtitle for the birth decade prediction section (normal case).">Show birth decade subtitle:<br>';
-            html += '<textarea cols="40" rows="2" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 2em;" id="get_user_show_stats_birth_decade_subtitle" name="get_user_show_stats_birth_decade_subtitle" value="" autocomplete="off"></textarea></label>';
+            html += '<textarea cols="40" rows="2" class="form-control" id="get_user_show_stats_birth_decade_subtitle" name="get_user_show_stats_birth_decade_subtitle" value="" autocomplete="off"></textarea></label>';
             html += '</div>';
 
             html += '<div class="form-group">';
             html += '<label for="get_user_show_stats_birth_decade_title_recent" title="Title for birth decade when peak year is very recent (time traveler case).">Show birth decade title (recent):<br>';
-            html += '<textarea cols="40" rows="2" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 2em;" id="get_user_show_stats_birth_decade_title_recent" name="get_user_show_stats_birth_decade_title_recent" value="" autocomplete="off"></textarea></label>';
+            html += '<textarea cols="40" rows="2" class="form-control" id="get_user_show_stats_birth_decade_title_recent" name="get_user_show_stats_birth_decade_title_recent" value="" autocomplete="off"></textarea></label>';
             html += '</div>';
 
             html += '<div class="form-group">';
             html += '<label for="get_user_show_stats_birth_decade_subtitle_recent" title="Subtitle for birth decade when peak year is very recent.">Show birth decade subtitle (recent):<br>';
-            html += '<textarea cols="40" rows="2" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 2em;" id="get_user_show_stats_birth_decade_subtitle_recent" name="get_user_show_stats_birth_decade_subtitle_recent" value="" autocomplete="off"></textarea></label>';
+            html += '<textarea cols="40" rows="2" class="form-control" id="get_user_show_stats_birth_decade_subtitle_recent" name="get_user_show_stats_birth_decade_subtitle_recent" value="" autocomplete="off"></textarea></label>';
             html += '</div>';
 
             html += '<div class="form-group">';
             html += '<label for="get_user_show_stats_birth_decade_title_ancient" title="Title for birth decade when calculated age is very old.">Show birth decade title (ancient):<br>';
-            html += '<textarea cols="40" rows="2" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 2em;" id="get_user_show_stats_birth_decade_title_ancient" name="get_user_show_stats_birth_decade_title_ancient" value="" autocomplete="off"></textarea></label>';
+            html += '<textarea cols="40" rows="2" class="form-control" id="get_user_show_stats_birth_decade_title_ancient" name="get_user_show_stats_birth_decade_title_ancient" value="" autocomplete="off"></textarea></label>';
             html += '</div>';
 
             html += '<div class="form-group">';
             html += '<label for="get_user_show_stats_birth_decade_subtitle_ancient" title="Subtitle for birth decade when calculated age is very old.">Show birth decade subtitle (ancient):<br>';
-            html += '<textarea cols="40" rows="2" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 2em;" id="get_user_show_stats_birth_decade_subtitle_ancient" name="get_user_show_stats_birth_decade_subtitle_ancient" value="" autocomplete="off"></textarea></label>';
+            html += '<textarea cols="40" rows="2" class="form-control" id="get_user_show_stats_birth_decade_subtitle_ancient" name="get_user_show_stats_birth_decade_subtitle_ancient" value="" autocomplete="off"></textarea></label>';
             html += '</div>';
 
             html += '<div class="form-group">';
             html += '<label for="get_user_show_stats_birth_decade_title_error" title="Title for birth decade when not enough data is available.">Show birth decade title (error):<br>';
-            html += '<textarea cols="40" rows="2" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 2em;" id="get_user_show_stats_birth_decade_title_error" name="get_user_show_stats_birth_decade_title_error" value="" autocomplete="off"></textarea></label>';
+            html += '<textarea cols="40" rows="2" class="form-control" id="get_user_show_stats_birth_decade_title_error" name="get_user_show_stats_birth_decade_title_error" value="" autocomplete="off"></textarea></label>';
             html += '</div>';
 
             html += '<div class="form-group">';
             html += '<label for="get_user_show_stats_birth_decade_subtitle_error" title="Subtitle for birth decade when not enough data is available.">Show birth decade subtitle (error):<br>';
-            html += '<textarea cols="40" rows="2" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 2em;" id="get_user_show_stats_birth_decade_subtitle_error" name="get_user_show_stats_birth_decade_subtitle_error" value="" autocomplete="off"></textarea></label>';
+            html += '<textarea cols="40" rows="2" class="form-control" id="get_user_show_stats_birth_decade_subtitle_error" name="get_user_show_stats_birth_decade_subtitle_error" value="" autocomplete="off"></textarea></label>';
             html += '</div>';
 
             html += '<div class="form-group">';
@@ -556,7 +573,7 @@ function loadAdminPage() {
     html += '</div>';
 
     html += '<div class="form-group newline">';
-    html += `<button class="form-control btn" name="get_user_show_stats_custom_button" id="get_user_show_stats_custom_button" data-action="toggle_hidden_form" data-target="get_user_show_stats_custom"><img src="${root}/assets/tweak.svg" class="btn_logo"></img><p2 id="get_user_show_stats_custom_button_text">Custom text</p2></button>`;
+    html += buttonHtml({label: "Custom text", icon: "tweak.svg", id: "get_user_show_stats_custom_button", action: "toggle_hidden_form", data: {target: "get_user_show_stats_custom"}});
     html += '</div>';
 
     html += '<div class="form-group newline">';
@@ -576,52 +593,52 @@ function loadAdminPage() {
 
         html += '<div class="form_block">';
         
-            html += '<div class="form-group" id="plural">';
+            html += '<div class="form-group">';
             html += '<label for="get_user_music_stats_title" title="Title on top of this section.">Music title:<br>';
-            html += '<textarea cols="40" rows="2" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 2em;" id="get_user_music_stats_title" name="get_user_music_stats_title" value="" autocomplete="off"></textarea></label>';
+            html += '<textarea cols="40" rows="2" class="form-control" id="get_user_music_stats_title" name="get_user_music_stats_title" value="" autocomplete="off"></textarea></label>';
             html += '</div>';
 
             html += '<div class="form-group">';
             html += '<label for="get_user_music_stats_subtitle" title="Subtitle underneath title on top of this section.">Music subtitle:<br>';
-            html += '<textarea cols="40" rows="2" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 2em;" id="get_user_music_stats_subtitle" name="get_user_music_stats_subtitle" value="" autocomplete="off"></textarea></label>';
+            html += '<textarea cols="40" rows="2" class="form-control" id="get_user_music_stats_subtitle" name="get_user_music_stats_subtitle" value="" autocomplete="off"></textarea></label>';
             html += '</div>';
 
             html += '<div class="form-group">';
             html += '<label for="get_user_music_stats_subsubtitle" title="Sub-subtitle underneath subtitle on top of this section.">Music sub-subtitle:<br>';
-            html += '<textarea cols="40" rows="2" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 2em;" id="get_user_music_stats_subsubtitle" name="get_user_music_stats_subsubtitle" value="" autocomplete="off"></textarea></label>';
+            html += '<textarea cols="40" rows="2" class="form-control" id="get_user_music_stats_subsubtitle" name="get_user_music_stats_subsubtitle" value="" autocomplete="off"></textarea></label>';
             html += '</div>';
         
         html += '</div>';
 
-        html += '<div class="form_block" id="singular">';
+        html += '<div class="form_block form_block-singular">';
 
             html += '<div class="form-group">';
             html += '<label for="get_user_music_stats_subtitle_one" title="Subtitle underneath title on top of this section.">Music subtitle for one track:<br>';
-            html += '<textarea cols="40" rows="2" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 2em;" id="get_user_music_stats_subtitle_one" name="get_user_music_stats_subtitle_one" value="" autocomplete="off"></textarea></label>';
+            html += '<textarea cols="40" rows="2" class="form-control" id="get_user_music_stats_subtitle_one" name="get_user_music_stats_subtitle_one" value="" autocomplete="off"></textarea></label>';
             html += '</div>';
 
             html += '<div class="form-group">';
             html += '<label for="get_user_music_stats_subsubtitle_one" title="Sub-subtitle underneath subtitle on top of this section.">Music sub-subtitle for one track:<br>';
-            html += '<textarea cols="40" rows="2" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 2em;" id="get_user_music_stats_subsubtitle_one" name="get_user_music_stats_subsubtitle_one" value="" autocomplete="off"></textarea></label>';
+            html += '<textarea cols="40" rows="2" class="form-control" id="get_user_music_stats_subsubtitle_one" name="get_user_music_stats_subsubtitle_one" value="" autocomplete="off"></textarea></label>';
             html += '</div>';
 
         html += '</div>';
 
-        html += '<div class="form_block" id="none">';
+        html += '<div class="form_block form_block-none">';
 
             html += '<div class="form-group">';
             html += '<label for="get_user_music_stats_subtitle_none" title="Subtitle underneath title on top of this section.">Music subtitle for no tracks:<br>';
-            html += '<textarea cols="40" rows="2" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 2em;" id="get_user_music_stats_subtitle_none" name="get_user_music_stats_subtitle_none" value="" autocomplete="off"></textarea></label>';
+            html += '<textarea cols="40" rows="2" class="form-control" id="get_user_music_stats_subtitle_none" name="get_user_music_stats_subtitle_none" value="" autocomplete="off"></textarea></label>';
             html += '</div>';
 
             html += '<div class="form-group">';
             html += '<label for="get_user_music_stats_subsubtitle_none" title="Sub-subtitle underneath subtitle on top of this section.">Music sub-subtitle for no tracks:<br>';
-            html += '<textarea cols="40" rows="2" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 2em;" id="get_user_music_stats_subsubtitle_none" name="get_user_music_stats_subsubtitle_none" value="" autocomplete="off"></textarea></label>';
+            html += '<textarea cols="40" rows="2" class="form-control" id="get_user_music_stats_subsubtitle_none" name="get_user_music_stats_subsubtitle_none" value="" autocomplete="off"></textarea></label>';
             html += '</div>';
 
         html += '</div>';
 
-        html += '<div class="form_block" id="singular">';
+        html += '<div class="form_block form_block-singular">';
         
             html += '<div class="form-group">';
             html += '<label for="get_user_music_stats_top_track" title="Custom title of the list of top track (singular).">Title of top track list:<br>';
@@ -630,7 +647,7 @@ function loadAdminPage() {
 
         html += '</div>';
 
-        html += '<div class="form_block" id="plural">';
+        html += '<div class="form_block form_block-plural">';
 
             html += '<div class="form-group">';
             html += '<label for="get_user_music_stats_top_track_plural" title="Custom title of the list of top tracks (plural).">Title of top tracks list:<br>';
@@ -653,12 +670,12 @@ function loadAdminPage() {
 
             html += '<div class="form-group">';
             html += '<label for="get_user_music_stats_oldest_album_title" title="Title on top of this section.">Music title for oldest album:<br>';
-            html += '<textarea cols="40" rows="2" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 2em;" id="get_user_music_stats_oldest_album_title" name="get_user_music_stats_oldest_album_title" value="" autocomplete="off"></textarea></label>';
+            html += '<textarea cols="40" rows="2" class="form-control" id="get_user_music_stats_oldest_album_title" name="get_user_music_stats_oldest_album_title" value="" autocomplete="off"></textarea></label>';
             html += '</div>';
 
             html += '<div class="form-group">';
             html += '<label for="get_user_music_stats_oldest_album_subtitle" title="Subtitle underneath title of this section.">Music subtitle for oldest album:<br>';
-            html += '<textarea cols="40" rows="2" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 2em;" id="get_user_music_stats_oldest_album_subtitle" name="get_user_music_stats_oldest_album_subtitle" value="" autocomplete="off"></textarea></label>';
+            html += '<textarea cols="40" rows="2" class="form-control" id="get_user_music_stats_oldest_album_subtitle" name="get_user_music_stats_oldest_album_subtitle" value="" autocomplete="off"></textarea></label>';
             html += '</div>';
 
         html += '</div>';
@@ -667,12 +684,12 @@ function loadAdminPage() {
 
             html += '<div class="form-group">';
             html += '<label for="get_user_music_stats_spent_title" title="Title on top of this section showing time spent listening to music.">Music spent title:<br>';
-            html += '<textarea cols="40" rows="2" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 2em;" id="get_user_music_stats_spent_title" name="get_user_music_stats_spent_title" value="" autocomplete="off"></textarea></label>';
+            html += '<textarea cols="40" rows="2" class="form-control" id="get_user_music_stats_spent_title" name="get_user_music_stats_spent_title" value="" autocomplete="off"></textarea></label>';
             html += '</div>';
 
             html += '<div class="form-group">';
             html += '<label for="get_user_music_stats_spent_subtitle" title="Subtitle underneath title of this section.">Music spent subtitle:<br>';
-            html += '<textarea cols="40" rows="2" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 2em;" id="get_user_music_stats_spent_subtitle" name="get_user_music_stats_spent_subtitle" value="" autocomplete="off"></textarea></label>';
+            html += '<textarea cols="40" rows="2" class="form-control" id="get_user_music_stats_spent_subtitle" name="get_user_music_stats_spent_subtitle" value="" autocomplete="off"></textarea></label>';
             html += '</div>';
 
         html += '</div>';
@@ -680,7 +697,7 @@ function loadAdminPage() {
     html += '</div>';
 
     html += '<div class="form-group newline">';
-    html += `<button class="form-control btn" name="get_user_music_stats_custom_button" id="get_user_music_stats_custom_button" data-action="toggle_hidden_form" data-target="get_user_music_stats_custom"><img src="${root}/assets/tweak.svg" class="btn_logo"></img><p2 id="get_user_music_stats_custom_button_text">Custom text</p2></button>`;
+    html += buttonHtml({label: "Custom text", icon: "tweak.svg", id: "get_user_music_stats_custom_button", action: "toggle_hidden_form", data: {target: "get_user_music_stats_custom"}});
     html += '</div>';
 
     html += '<div class="form-group newline">';
@@ -741,22 +758,22 @@ function loadAdminPage() {
         
             html += '<div class="form-group">';
             html += '<label for="get_year_stats_title" title="Title on top of this section.">Server-wide title:<br>';
-            html += '<textarea cols="40" rows="2" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 2em;" id="get_year_stats_title" name="get_year_stats_title" value="" autocomplete="off"></textarea></label>';
+            html += '<textarea cols="40" rows="2" class="form-control" id="get_year_stats_title" name="get_year_stats_title" value="" autocomplete="off"></textarea></label>';
             html += '</div>';
 
             html += '<div class="form-group">';
             html += '<label for="get_year_stats_subtitle" title="Subtitle underneath title on top of this section.">Server-wide subtitle:<br>';
-            html += '<textarea cols="40" rows="2" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 2em;" id="get_year_stats_subtitle" name="get_year_stats_subtitle" value="" autocomplete="off"></textarea></label>';
+            html += '<textarea cols="40" rows="2" class="form-control" id="get_year_stats_subtitle" name="get_year_stats_subtitle" value="" autocomplete="off"></textarea></label>';
             html += '</div>';
 
             html += '<div class="form-group">';
             html += '<label for="get_year_stats_subsubtitle" title="Sub-subtitle underneath subtitle on top of this section.">Server-wide sub-subtitle:<br>';
-            html += '<textarea cols="40" rows="2" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 2em;" id="get_year_stats_subsubtitle" name="get_year_stats_subsubtitle" value="" autocomplete="off"></textarea></label>';
+            html += '<textarea cols="40" rows="2" class="form-control" id="get_year_stats_subsubtitle" name="get_year_stats_subsubtitle" value="" autocomplete="off"></textarea></label>';
             html += '</div>';
         
         html += '</div>';
 
-        html += '<div class="form_block" id="">';
+        html += '<div class="form_block">';
 
             html += '<div class="form-group">';
             html += '<label for="get_year_stats_movies_title" title="Custom title of the list of top movies.">Title of top movies list:<br>';
@@ -784,22 +801,22 @@ function loadAdminPage() {
         
             html += '<div class="form-group">';
             html += '<label for="get_year_stats_movies_duration_title" title="Title on top of this section showing duration spent on movies.">Server-wide movie duration:<br>';
-            html += '<textarea cols="40" rows="2" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 2em;" id="get_year_stats_movies_duration_title" name="get_year_stats_movies_duration_title" value="" autocomplete="off"></textarea></label>';
+            html += '<textarea cols="40" rows="2" class="form-control" id="get_year_stats_movies_duration_title" name="get_year_stats_movies_duration_title" value="" autocomplete="off"></textarea></label>';
             html += '</div>';
 
             html += '<div class="form-group">';
             html += '<label for="get_year_stats_shows_duration_title" title="Title on top of this section showing duration spent on shows.">Server-wide show duration:<br>';
-            html += '<textarea cols="40" rows="2" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 2em;" id="get_year_stats_shows_duration_title" name="get_year_stats_shows_duration_title" value="" autocomplete="off"></textarea></label>';
+            html += '<textarea cols="40" rows="2" class="form-control" id="get_year_stats_shows_duration_title" name="get_year_stats_shows_duration_title" value="" autocomplete="off"></textarea></label>';
             html += '</div>';
 
             html += '<div class="form-group">';
             html += '<label for="get_year_stats_music_duration_title" title="Title on top of this section showing duration spent on music.">Server-wide music duration:<br>';
-            html += '<textarea cols="40" rows="2" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 2em;" id="get_year_stats_music_duration_title" name="get_year_stats_music_duration_title" value="" autocomplete="off"></textarea></label>';
+            html += '<textarea cols="40" rows="2" class="form-control" id="get_year_stats_music_duration_title" name="get_year_stats_music_duration_title" value="" autocomplete="off"></textarea></label>';
             html += '</div>';
 
             html += '<div class="form-group">';
             html += '<label for="get_year_stats_duration_sum_title" title="Title on top of this section showing duration spent on all categories.">Server-wide content duration:<br>';
-            html += '<textarea cols="40" rows="2" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 2em;" id="get_year_stats_duration_sum_title" name="get_year_stats_duration_sum_title" value="" autocomplete="off"></textarea></label>';
+            html += '<textarea cols="40" rows="2" class="form-control" id="get_year_stats_duration_sum_title" name="get_year_stats_duration_sum_title" value="" autocomplete="off"></textarea></label>';
             html += '</div>';
         
         html += '</div>';
@@ -807,7 +824,7 @@ function loadAdminPage() {
     html += '</div>';
 
     html += '<div class="form-group newline">';
-    html += `<button class="form-control btn" name="get_year_stats_custom_button" id="get_year_stats_custom_button" data-action="toggle_hidden_form" data-target="get_year_stats_custom"><img src="${root}/assets/tweak.svg" class="btn_logo"></img><p2 id="get_year_stats_custom_button_text">Custom text</p2></button>`;
+    html += buttonHtml({label: "Custom text", icon: "tweak.svg", id: "get_year_stats_custom_button", action: "toggle_hidden_form", data: {target: "get_year_stats_custom"}});
     html += '</div>';
 
     html += '<div class="form-group newline">';
@@ -816,12 +833,12 @@ function loadAdminPage() {
 
     html += '<div class="form-group">';
     html += '<label for="stats_outro_title" title="Title that is shown at the bottom, when the statistics are done.">Outro title for statistics page:<br>';
-    html += '<textarea cols="40" rows="5" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 5em;" id="stats_outro_title" name="stats_outro_title" value="" autocomplete="off"></textarea></label>';
+    html += '<textarea cols="40" rows="5" class="form-control textarea-tall" id="stats_outro_title" name="stats_outro_title" value="" autocomplete="off"></textarea></label>';
     html += '</div>';
 
     html += '<div class="form-group">';
     html += '<label for="stats_outro_subtitle" title="Subtitle that is shown at the bottom, when the statistics are done.">Outro subtitle for statistics page:<br>';
-    html += '<textarea cols="40" rows="5" class="form-control" style="overflow-x: hidden;resize:vertical;min-height: 5em;" id="stats_outro_subtitle" name="stats_outro_subtitle" value="" autocomplete="off"></textarea></label>';
+    html += '<textarea cols="40" rows="5" class="form-control textarea-tall" id="stats_outro_subtitle" name="stats_outro_subtitle" value="" autocomplete="off"></textarea></label>';
     html += '</div>';
 
     html += '<div class="form-group newline">';
@@ -926,7 +943,23 @@ function loadAdminPage() {
     html += '</div>';
 
     html += '<div class="form-group newline">';
-    html += `<button class="form-control btn" name="wrapperr_language_button" id="get_user_show_stats_custom_button" data-action="toggle_hidden_form" data-target="wrapperr_language"><img src="${root}/assets/tweak.svg" class="btn_logo"></img><p2 id="wrapperr_language_button_text">Custom language</p2></button>`;
+    html += buttonHtml({label: "Custom language", icon: "tweak.svg", id: "wrapperr_language_custom_button", action: "toggle_hidden_form", data: {target: "wrapperr_language"}});
+    html += '</div>';
+
+    html += '<div class="form_hidden" id="wrapperr_page_text">';
+        html += '<div class="form_block">';
+        pageTextFields.forEach(function(field) {
+            var id = 'page_text_' + field.key;
+            html += '<div class="form-group">';
+            html += '<label for="' + id + '" title="Shown on the front page, the wrapped page or a share link. Empty means the default.">' + escapeHtml(field.label) + ':<br>';
+            html += '<input type="text" class="form-control" id="' + id + '" value="' + escapeHtml(page_text[field.key] || '') + '" autocomplete="off" placeholder="' + escapeHtml(pageTextDefaults[field.key]) + '" /></label>';
+            html += '</div>';
+        });
+        html += '</div>';
+    html += '</div>';
+
+    html += '<div class="form-group newline">';
+    html += buttonHtml({label: "Custom page text", icon: "tweak.svg", id: "wrapperr_page_text_custom_button", action: "toggle_hidden_form", data: {target: "wrapperr_page_text"}});
     html += '</div>';
 
     html += '<div class="form-group newline">';
@@ -947,8 +980,10 @@ function loadAdminPage() {
     html += '<input type="checkbox" class="form-control" id="clear_poster_cache" checked /></label>';
     html += '</div>';
 
+    html += adminFormMessageHtml('customization_message');
+
     html += '<div class="form-group newline">';
-    html += `<button type="submit" class="form-control btn" data-action="set_wrapperr_customization_call" id="set_wrapperr_customization_form_button"><img src="${root}/assets/done.svg" class="btn_logo"></img><p2 id="set_wrapperr_customization_form_button_text">Save</p2></button>`;
+    html += buttonHtml({label: "Save", icon: "done.svg", id: "set_wrapperr_customization_form_button", action: "set_wrapperr_customization_call", type: "submit"});
     html += '</div>';
 
     html += '</form>';
@@ -1045,7 +1080,6 @@ function loadAdminPage() {
 function set_wrapperr_customization_call() {
 
     document.getElementById("set_wrapperr_customization_form_button").disabled = true;
-    document.getElementById("set_wrapperr_customization_form_button").style.opacity = '0.5';
 
     wrapperr_front_page_title = document.getElementById('wrapperr_front_page_title').value;
     wrapperr_front_page_subtitle = document.getElementById('wrapperr_front_page_subtitle').value;
@@ -1177,6 +1211,9 @@ function set_wrapperr_customization_call() {
     wrapperr_second_plural = document.getElementById("wrapperr_second_plural").value;
     wrapperr_sort_plays = document.getElementById("wrapperr_sort_plays").value;
     wrapperr_sort_duration = document.getElementById("wrapperr_sort_duration").value;
+    pageTextFields.forEach(function(field) {
+        page_text[field.key] = document.getElementById('page_text_' + field.key).value;
+    });
     
     wrapperr_customization_form = {
         "clear_cache" : clear_cache,
@@ -1310,6 +1347,8 @@ function set_wrapperr_customization_call() {
             "wrapperr_sort_duration" : wrapperr_sort_duration
         }
     };
+    // Empty fields are sent empty; the server puts the default back.
+    Object.assign(wrapperr_customization_form.wrapperr_customize, page_text);
 
     var wrapperr_customization_data = JSON.stringify(wrapperr_customization_form);
 
@@ -1323,17 +1362,15 @@ function set_wrapperr_customization_call() {
             try {
                 var result= JSON.parse(this.responseText);
             } catch(error) {
-                alert('Failed to parse API response.');
+                showFormMessage('customization_message', 'Failed to parse API response.', 'error');
                 console.log('Failed to parse API response. Response: ' + this.responseText);
                 document.getElementById("set_wrapperr_customization_form_button").disabled = false;
-                document.getElementById("set_wrapperr_customization_form_button").style.opacity = '1';
                 return;
             }
             
             if(result.error) {
-                alert(result.error);
+                showFormMessage('customization_message', result.error, 'error');
                 document.getElementById("set_wrapperr_customization_form_button").disabled = false;
-                document.getElementById("set_wrapperr_customization_form_button").style.opacity = '1';
             } else {
                 AdminPageRedirect();
             }

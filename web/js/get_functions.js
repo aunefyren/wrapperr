@@ -10,10 +10,8 @@ function get_functions() {
             var result = JSON.parse(this.responseText);
             if(result.error) {
                 document.getElementById("search_wrapped_button").disabled = false;
-                document.getElementById("search_wrapped_button").style.opacity = '1';
                 document.getElementById("plex_signout_button").disabled = false;
-                document.getElementById("plex_signout_button").style.opacity = '1';
-                document.getElementById('results_error').textContent = result.error;
+                showFormMessage('results_error', result.error, 'error');
             } else {
                 functions = result.data.wrapperr_customize;
                 functions.plex_auth = result.data.plex_auth

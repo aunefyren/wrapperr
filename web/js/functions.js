@@ -208,6 +208,163 @@ function escapeHtml(value) {
         .replace(/'/g, '&#39;');
 }
 
+// --- Shared markup (STYLE_GUIDE.md §5) ---------------------------------------
+
+// assetUrl gives the URL of a file in web/assets/. Admin pages set `root` to
+// the URL base; the front page uses a relative path, which already works
+// under a sub-path.
+// --- Page text -----------------------------------------------------------------
+
+// Wording of the public pages (front page, wrapped page, share links). Admins
+// change it under wrapperr_customize; the server sends it as wrapperr_text in
+// the version reply (STYLE_GUIDE.md §6). These defaults cover the moment
+// before that reply arrives and must match files/configDefault.json
+// (checked by TestPageTextDefaultsMatchJS).
+var pageTextDefaults = {
+    "wrapperr_plex_sign_in": "Sign in using Plex",
+    "wrapperr_loading": "Loading...",
+    "wrapperr_unwrap": "Unwrap",
+    "wrapperr_sign_out": "Sign out",
+    "wrapperr_search_empty": "Enter your Plex username or email.",
+    "wrapperr_not_configured": "Wrapperr is not set up yet. Ask the server admin to finish the setup.",
+    "wrapperr_popup_blocked": "The Plex sign-in window did not open. Allow pop-ups for this site and try again.",
+    "wrapperr_plex_error": "Plex sign-in could not start. Try again in a moment.",
+    "wrapperr_api_error": "The server's reply could not be read. Try again in a moment.",
+    "wrapperr_share_button": "Share wrapped page",
+    "wrapperr_return": "Return",
+    "wrapperr_share_link_title": "Shareable link (valid for 7 days):",
+    "wrapperr_share_link_copy": "Copy the link",
+    "wrapperr_share_link_open": "Open the link",
+    "wrapperr_share_link_delete": "Delete the link",
+    "wrapperr_share_link_delete_confirm": "Delete this link? It stops working for everyone you shared it with.",
+    "wrapperr_share_link_copied": "Link copied.",
+    "wrapperr_share_link_copy_failed": "Could not copy the link. It is selected: copy it by hand."
+};
+var pageTextValues = {};
+
+// pageText returns the admin's wording for key, or the default.
+function pageText(key) {
+    var value = pageTextValues[key];
+    return (typeof value === "string" && value !== "") ? value : pageTextDefaults[key];
+}
+
+// setPageText stores the wording from the version reply and applies it to
+// static markup: data-page-text="key" sets the text, data-page-text-alt the
+// alt text.
+function setPageText(text) {
+    pageTextValues = text || {};
+    document.querySelectorAll("[data-page-text]").forEach(function(element) {
+        element.textContent = pageText(element.getAttribute("data-page-text"));
+    });
+    document.querySelectorAll("[data-page-text-alt]").forEach(function(element) {
+        element.alt = pageText(element.getAttribute("data-page-text-alt"));
+    });
+}
+
+function assetUrl(file) {
+    return (typeof root === "string" ? root : ".") + "/assets/" + file;
+}
+
+// dataAttributes turns {userId: 3} into ' data-user-id="3"'.
+function dataAttributes(data) {
+    var attrs = "";
+    for (var name in data || {}) {
+        if (Object.prototype.hasOwnProperty.call(data, name)) {
+            var attr = name.replace(/[A-Z]/g, function(c) { return "-" + c.toLowerCase(); });
+            attrs += ' data-' + attr + '="' + escapeHtml(data[name]) + '"';
+        }
+    }
+    return attrs;
+}
+
+// buttonHtml builds the standard button (§5.2): yellow, icon left of the label.
+// opts: label, icon (file in assets/), id, action, type, className, title,
+// data ({name: value} for data-* attributes), disabled. The label element gets
+// the id "<id>_text" so a page can change the text later. type is left out
+// unless given, so a button keeps the browser default inside a form.
+function buttonHtml(opts) {
+    var attrs = ' class="form-control btn' + (opts.className ? ' ' + escapeHtml(opts.className) : '') + '"';
+    if (opts.type) { attrs += ' type="' + escapeHtml(opts.type) + '"'; }
+    if (opts.id) { attrs += ' id="' + escapeHtml(opts.id) + '" name="' + escapeHtml(opts.id) + '"'; }
+    if (opts.action) { attrs += ' data-action="' + escapeHtml(opts.action) + '"'; }
+    if (opts.title) { attrs += ' title="' + escapeHtml(opts.title) + '"'; }
+    attrs += dataAttributes(opts.data);
+    if (opts.disabled) { attrs += ' disabled'; }
+
+    var labelId = opts.id ? ' id="' + escapeHtml(opts.id) + '_text"' : '';
+    return '<button' + attrs + '>' +
+        '<img src="' + escapeHtml(assetUrl(opts.icon)) + '" class="btn_logo" alt="">' +
+        '<span class="btn-label"' + labelId + '>' + escapeHtml(opts.label) + '</span>' +
+        '</button>';
+}
+
+// iconButtonHtml builds an icon-only button (§5.2): for table rows and the
+// share-link box. title is required: it is the button's only label.
+// opts: icon, title, action, id, className, data.
+function iconButtonHtml(opts) {
+    var attrs = ' type="button" class="icon-btn' + (opts.className ? ' ' + escapeHtml(opts.className) : '') + '"';
+    if (opts.id) { attrs += ' id="' + escapeHtml(opts.id) + '"'; }
+    if (opts.action) { attrs += ' data-action="' + escapeHtml(opts.action) + '"'; }
+    attrs += ' title="' + escapeHtml(opts.title) + '" aria-label="' + escapeHtml(opts.title) + '"';
+    attrs += dataAttributes(opts.data);
+    return '<button' + attrs + '><img src="' + escapeHtml(assetUrl(opts.icon)) + '" alt=""></button>';
+}
+
+// showFormMessage shows a result next to a form (§7) in an element with the
+// form-message class. state: "error", "success", or "" for plain text. An
+// empty text hides the element.
+function showFormMessage(elementId, text, state) {
+    var element = document.getElementById(elementId);
+    if (!element) {
+        return;
+    }
+    element.textContent = text || "";
+    element.className = "form-message" + (text && state ? " form-message-" + state : "");
+}
+
+// setButtonEnabled enables or disables a button; CSS dims disabled buttons.
+function setButtonEnabled(elementId, enabled) {
+    var element = document.getElementById(elementId);
+    if (element) {
+        element.disabled = !enabled;
+    }
+}
+
+// shareLinkHtml builds the share-link box (§5.13): heading, the URL in a white
+// bar, and copy / open / delete buttons. Elements are named after prefix:
+// <prefix>_title, <prefix>_box, <prefix>_url and <prefix>_message. Both start
+// hidden; showShareLink fills in the URL and shows them. deleteAction is the
+// page's action for deleting the link, or "" when it cannot be deleted.
+function shareLinkHtml(prefix, deleteAction) {
+    var html = '';
+    html += '<div class="form-group share-link-title" id="' + prefix + '_title" hidden>';
+    html += '<p class="share-link-heading">' + escapeHtml(pageText("wrapperr_share_link_title")) + '</p>';
+    html += '</div>';
+    html += '<div class="form-group share-link" id="' + prefix + '_box" hidden>';
+    html += '<div class="share-link-bar">';
+    html += '<span class="share_wrapped_url" id="' + prefix + '_url"></span>';
+    html += iconButtonHtml({icon: "share.svg", title: pageText("wrapperr_share_link_copy"), action: "copy_share_link", data: {target: prefix}});
+    html += iconButtonHtml({icon: "external-link.svg", title: pageText("wrapperr_share_link_open"), action: "open_share_link", data: {target: prefix}});
+    if (deleteAction) {
+        html += iconButtonHtml({icon: "trash.svg", title: pageText("wrapperr_share_link_delete"), action: deleteAction, data: {target: prefix}});
+    }
+    html += '</div>';
+    html += '<div class="form-message" id="' + prefix + '_message"></div>';
+    html += '</div>';
+    return html;
+}
+
+// showShareLink shows the box made by shareLinkHtml with the given URL, or
+// hides it when url is empty.
+function showShareLink(prefix, url) {
+    document.getElementById(prefix + '_url').textContent = url || "";
+    document.getElementById(prefix + '_title').hidden = !url;
+    document.getElementById(prefix + '_box').hidden = !url;
+    showFormMessage(prefix + '_message', "");
+}
+
+// --- Event handling ------------------------------------------------------------
+
 // Event handling without inline handlers, which the Content-Security-Policy
 // blocks. Markup names an action in a data attribute, and each page script
 // registers the functions those names may call:
@@ -256,5 +413,37 @@ document.addEventListener("submit", function(event) {
 // Shared actions used by several pages.
 registerActions({
     go_to: function(element) { window.location.href = element.getAttribute("data-href"); },
+    reload_page: function() { location.reload(); },
+    copy_share_link: function(element) {
+        var prefix = element.getAttribute("data-target");
+        var urlElement = document.getElementById(prefix + "_url");
+        var copied = function() { showFormMessage(prefix + "_message", pageText("wrapperr_share_link_copied"), "success"); };
+        // navigator.clipboard only exists on HTTPS pages and localhost. On a
+        // plain-HTTP server, select the link and fall back to execCommand;
+        // the selection also lets the user copy it by hand.
+        var fallback = function() {
+            var range = document.createRange();
+            range.selectNodeContents(urlElement);
+            var selection = window.getSelection();
+            selection.removeAllRanges();
+            selection.addRange(range);
+            var ok = false;
+            try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+            if (ok) {
+                copied();
+            } else {
+                showFormMessage(prefix + "_message", pageText("wrapperr_share_link_copy_failed"), "error");
+            }
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(urlElement.textContent).then(copied, fallback);
+        } else {
+            fallback();
+        }
+    },
+    open_share_link: function(element) {
+        var url = document.getElementById(element.getAttribute("data-target") + "_url").textContent;
+        window.open(url, "_blank", "noopener");
+    },
     toggle_hidden_form: function(element) { toggle_hidden_form(element.getAttribute("data-target")); }
 });

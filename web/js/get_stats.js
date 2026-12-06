@@ -18,32 +18,19 @@ function get_stats() {
 			try {
 				var result= JSON.parse(this.responseText);
 			} catch(error) {
-                if(this.responseText.includes('Maximum execution time of')) {
-                    loading_icon.style.display = "none";
-                    document.getElementById("search_wrapped_button").disabled = false;
-                    document.getElementById("search_wrapped_button").style.opacity = '1';
-                    document.getElementById("plex_signout_button").disabled = false;
-                    document.getElementById("plex_signout_button").style.opacity = '1';
-                    document.getElementById('results_error').innerHTML = 'PHP runtime exceeded and stopped execution. Admin must shorten wrapped period or perform caching.';
-                } else {
-                    console.log('Error: ' + error);
-                    console.log(this.responseText);
-                    loading_icon.style.display = "none";
-                    document.getElementById("search_wrapped_button").disabled = false;
-                    document.getElementById("search_wrapped_button").style.opacity = '1';
-                    document.getElementById("plex_signout_button").disabled = false;
-                    document.getElementById("plex_signout_button").style.opacity = '1';
-                    document.getElementById('results_error').innerHTML = "API response can't be parsed.";
-                }
+                console.log('Error: ' + error);
+                console.log(this.responseText);
+                loading_icon.style.display = "none";
+                document.getElementById("search_wrapped_button").disabled = false;
+                document.getElementById("plex_signout_button").disabled = false;
+                showFormMessage('results_error', pageText('wrapperr_api_error'), 'error');
                 return;
 			}
             if(result.error) {
                 loading_icon.style.display = "none";
                 document.getElementById("search_wrapped_button").disabled = false;
-                document.getElementById("search_wrapped_button").style.opacity = '1';
                 document.getElementById("plex_signout_button").disabled = false;
-                document.getElementById("plex_signout_button").style.opacity = '1';
-                document.getElementById('results_error').textContent = result.error;
+                showFormMessage('results_error', result.error, 'error');
 
             } else {
                 results = result;
@@ -67,7 +54,7 @@ function get_stats() {
 // times, then applies the element's fallback (hide / hide parent / illustration).
 
 // posterImgTag builds an <img> HTML string for a cached poster.
-// opts: { className, style, alt, fallback } where fallback is "hide",
+// opts: { className, alt, fallback } where fallback is "hide",
 // "hide-parent", or a URL to an illustration to swap in on final failure.
 // posterFileKey is the name of the cached file: the metadata ID in the thumb
 // path (the server names files after the image, not the rating key).
@@ -92,7 +79,6 @@ function posterImgTag(serverHash, ratingKey, thumbPath, opts) {
     var attrs = "";
     attrs += " class='" + escapeHtml(opts.className || "") + "'";
     attrs += " alt='" + escapeHtml(opts.alt || "Poster") + "'";
-    if (opts.style) { attrs += " style='" + escapeHtml(opts.style) + "'"; }
     attrs += " data-poster-hash='" + escapeHtml(serverHash) + "'";
     attrs += " data-poster-key='" + escapeHtml(ratingKey) + "'";
     attrs += " data-poster-thumb='" + escapeHtml(encodeURIComponent(thumbPath || "")) + "'";
@@ -149,7 +135,8 @@ function handlePosterError(img) {
     } else {
         // Treat fallback as an illustration URL.
         img.classList.remove("special-poster");
-        img.style.width = "15em";
+        img.classList.add("illustration");
+        img.alt = "";
         img.src = fallback;
     }
 }
@@ -169,7 +156,7 @@ function load_page(data){
     loaded = true;
 
     if(results.error) {
-        document.getElementById('results_error').textContent = results.message;
+        showFormMessage('results_error', results.message, 'error');
         loading_icon.style.display = "none";
         search_button("SEARCH");
         return
@@ -210,15 +197,15 @@ function load_page(data){
 //INTRODUCTION
 function load_introduction() {
     var text = "";
-    text += "<div class='boks' data-color='red' style='width: 100%; padding-bottom: 15em; padding-top: 15em; height:auto; background-color:none'>";
+    text += "<div class='boks section section-bookend' data-color='red'>";
 
         text += "<div class='boks3'>";
 
             text += "<div class='boks2'>";
-                text += '<img src="assets/img/finished-illustration.svg" style="width:100%; ">';
+                text += '<img src="assets/img/finished-illustration.svg" class="illustration-full" alt="">';
             text += "</div>";
 
-            text += "<div class='boks2' style='margin: auto 0;'>";
+            text += "<div class='boks2 bookend-text'>";
                 text += "<h1>" + ReplaceStandardStrings(functions.stats_intro_title) + "</h1>";
                 text += "<h2>" + ReplaceStandardStrings(functions.stats_intro_subtitle) + "</h2>";
             text += "</div>";
@@ -273,7 +260,7 @@ function load_movies() {
 
     if(results.user.user_movies.data.movie_plays > 1) {
 
-        text += "<div class='boks' data-color='orangered' style='height: auto !important; width: 100%; padding-bottom: 25em; padding-top: 25em; height:10em; background-color: none;'>";
+        text += "<div class='boks section' data-color='orangered'>";
 
             // Get custom text fron functions
             text += "<div class='boks3'>";
@@ -296,7 +283,7 @@ function load_movies() {
 
                     if(functions.stats_order_by_plays !== false && functions.stats_order_by_duration !== false) {
                         register_top_list_sort('user_movies_data_movies_button', { plays: function() { return results.user.user_movies.data.movies_plays; }, duration: function() { return results.user.user_movies.data.movies_duration; }, title: functions.get_user_movie_stats_top_movie_plural, music: false, show: false, year: true, div_id: 'user_movies_data_movies' });
-                        text += '<button class="form-control btn" style="margin: 0.5em auto; width: fit-content;" name="user_movies_data_movies_button" id="user_movies_data_movies_button" data-action="sort_top_list"><img src="assets/tweak.svg" class="btn_logo"><p2 id="user_movies_data_movies_button_text">' + escapeHtml(functions.wrapperr_sort_plays) + '</p2></button>';
+                        text += buttonHtml({label: functions.wrapperr_sort_plays, icon: "tweak.svg", id: "user_movies_data_movies_button", action: "sort_top_list", className: "btn-compact"});
                     }
                     
                     if(functions.stats_order_by_duration !== false) {
@@ -307,7 +294,7 @@ function load_movies() {
 
                 text += "</div>";
 
-                text += "<div class='boks2' style='padding: 0;'>";
+                text += "<div class='boks2 boks2-flush'>";
 
                     text += "<div class='boks2'>";
                         text += completion_movie(results.user.user_movies.data.user_movie_finishing_percent, false, functions);
@@ -340,7 +327,7 @@ function load_movies() {
 
     } else if(results.user.user_movies.data.movie_plays == 1) {
 
-        text += "<div class='boks' data-color='orangered' style='height: auto !important; width: 100%; padding-bottom: 25em; padding-top: 25em; height:10em; background-color:none;'>";
+        text += "<div class='boks section' data-color='orangered'>";
 
             text += "<div class='boks3'>";
                 text += "<h1>" + ReplaceStandardStrings(functions.get_user_movie_stats_title) + "</h1>";
@@ -360,7 +347,7 @@ function load_movies() {
                     text += top_list(results.user.user_movies.data.movies_duration, functions.get_user_movie_stats_top_movie, false, false, true);
                 text += "</div>";
 
-                text += "<div class='boks2' style='padding: 0;'>";
+                text += "<div class='boks2 boks2-flush'>";
 
                     text += "<div class='boks2'>";
                         text += completion_movie(results.user.user_movies.data.user_movie_finishing_percent, true, functions);
@@ -383,7 +370,7 @@ function load_movies() {
 
     } else {
 
-        text += "<div class='boks' data-color='orangered' style='height: auto !important; width: 100%; padding-bottom: 25em; padding-top: 25em; height:10em; background-color:none;'>";
+        text += "<div class='boks section' data-color='orangered'>";
 
             text += "<div class='boks3'>";
 				text += "<div class='boks2'>";
@@ -391,7 +378,7 @@ function load_movies() {
 						text += "<h1>" + ReplaceStandardStrings(functions.get_user_movie_stats_title) + "</h1>";
 						text += "<h2>" + ReplaceStandardStrings(functions.get_user_movie_stats_subtitle_none) + "</h2>";
                         text += "<p>" + ReplaceStandardStrings(functions.get_user_movie_stats_subsubtitle_none) + "</p>";
-						text += '<img src="assets/img/bored.svg" style="margin: auto; display: block; width: 15em;">';
+						text += '<img src="assets/img/bored.svg" class="illustration" alt="">';
 					text += "</div>";
 				text += "</div>";
             text += "</div>";
@@ -406,7 +393,7 @@ function load_shows() {
     var text = "";
 
     if(results.user.user_shows.data.show_plays > 1) {
-        text += "<div class='boks' data-color='orangeyellow' style='height: auto !important; width: 100%; padding-bottom: 25em; padding-top: 25em; height:10em; background-color:none;'>";
+        text += "<div class='boks section' data-color='orangeyellow'>";
 
             text += "<div class='boks3'>";
                 text += "<h1>" + escapeHtml(functions.get_user_show_stats_title) + "</h1>";
@@ -426,7 +413,7 @@ function load_shows() {
 
                     if(functions.stats_order_by_plays !== false && functions.stats_order_by_duration !== false) {
                         register_top_list_sort('user_shows_data_shows_button', { plays: function() { return results.user.user_shows.data.shows_plays; }, duration: function() { return results.user.user_shows.data.shows_duration; }, title: functions.get_user_show_stats_top_show_plural, music: false, show: true, year: false, div_id: 'user_shows_data_shows' });
-                        text += '<button class="form-control btn" style="margin: 0.5em auto; width: fit-content;" name="user_shows_data_shows_button" id="user_shows_data_shows_button" data-action="sort_top_list"><img src="assets/tweak.svg" class="btn_logo"><p2 id="user_shows_data_shows_button_text">' + escapeHtml(functions.wrapperr_sort_plays) + '</p2></button>';
+                        text += buttonHtml({label: functions.wrapperr_sort_plays, icon: "tweak.svg", id: "user_shows_data_shows_button", action: "sort_top_list", className: "btn-compact"});
                     }
                     
                     if(functions.stats_order_by_duration !== false) {
@@ -437,7 +424,7 @@ function load_shows() {
                 
                 text += "</div>";
 
-                text += "<div class='boks2' style='padding: 0;'>";
+                text += "<div class='boks2 boks2-flush'>";
 
                     if(results.user.user_shows.data.shows_duration.length > 0 && !results.user.user_shows.data.show_buddy.error && functions.get_user_show_stats_buddy) {
                         text += "<div class='boks2'>";
@@ -468,7 +455,7 @@ function load_shows() {
 
     } else if(results.user.user_shows.data.show_plays == 1) {
 
-        text += "<div class='boks' data-color='orangeyellow' style='height: auto !important; width: 100%; padding-bottom: 25em; padding-top: 25em; height:10em; background-color:none;'>";
+        text += "<div class='boks section' data-color='orangeyellow'>";
 
             text += "<div class='boks3'>";
                 text += "<h1>" + ReplaceStandardStrings(functions.get_user_show_stats_title) + "</h1>";
@@ -511,7 +498,7 @@ function load_shows() {
 
     } else {
 
-        text += "<div class='boks' data-color='orangeyellow' style='height: auto !important; width: 100%; padding-bottom: 25em; padding-top: 25em; height:10em; background-color:none;'>";
+        text += "<div class='boks section' data-color='orangeyellow'>";
 
             text += "<div class='boks3'>";
 				text += "<div class='boks2'>";
@@ -519,7 +506,7 @@ function load_shows() {
                         text += "<h1>" + ReplaceStandardStrings(functions.get_user_show_stats_title) + "</h1>";
 						text += "<h2>" + ReplaceStandardStrings(functions.get_user_show_stats_subtitle_none) + "</h2>";
                         text += "<p>" + ReplaceStandardStrings(functions.get_user_show_stats_subsubtitle_none) + "</p>";
-						text += '<img src="assets/img/bored.svg" style="margin: auto; display: block; width: 15em;">';
+						text += '<img src="assets/img/bored.svg" class="illustration" alt="">';
 					text += "</div>";
 				text += "</div>";
             text += "</div>";
@@ -535,7 +522,7 @@ function load_music() {
 	var text = "";
 
     if(results.user.user_music.data.track_plays > 1) {
-        text += "<div class='boks' data-color='mango' style='height: auto !important; width: 100%; padding-bottom: 25em; padding-top: 25em; height:10em; background-color:none;'>";
+        text += "<div class='boks section' data-color='mango'>";
 
             text += "<div class='boks3'>";
                 text += "<h1>" + ReplaceStandardStrings(functions.get_user_music_stats_title) + "</h1>";
@@ -555,7 +542,7 @@ function load_music() {
 
                     if(functions.stats_order_by_plays !== false && functions.stats_order_by_duration !== false) {
                         register_top_list_sort('user_music_data_tracks_button', { plays: function() { return results.user.user_music.data.tracks_plays; }, duration: function() { return results.user.user_music.data.tracks_duration; }, title: functions.get_user_music_stats_top_track_plural, music: 'track', show: false, year: false, div_id: 'user_music_data_tracks' });
-                        text += '<button class="form-control btn" style="margin: 0.5em auto; width: fit-content;" name="user_music_data_tracks_button" id="user_music_data_tracks_button" data-action="sort_top_list"><img src="assets/tweak.svg" class="btn_logo"><p2 id="user_music_data_tracks_button_text">' + escapeHtml(functions.wrapperr_sort_plays) + '</p2></button>';
+                        text += buttonHtml({label: functions.wrapperr_sort_plays, icon: "tweak.svg", id: "user_music_data_tracks_button", action: "sort_top_list", className: "btn-compact"});
                     }
 
                     if(functions.stats_order_by_duration !== false) {
@@ -570,7 +557,7 @@ function load_music() {
 
                     if(functions.stats_order_by_plays !== false && functions.stats_order_by_duration !== false) {
                         register_top_list_sort('user_music_data_albums_button', { plays: function() { return results.user.user_music.data.albums_plays; }, duration: function() { return results.user.user_music.data.albums_duration; }, title: functions.get_user_music_stats_top_album_plural, music: 'album', show: false, year: false, div_id: 'user_music_data_albums' });
-                        text += '<button class="form-control btn" style="margin: 0.5em auto; width: fit-content;" name="user_music_data_albums_button" id="user_music_data_albums_button" data-action="sort_top_list"><img src="assets/tweak.svg" class="btn_logo"><p2 id="user_music_data_albums_button_text">' + escapeHtml(functions.wrapperr_sort_plays) + '</p2></button>';
+                        text += buttonHtml({label: functions.wrapperr_sort_plays, icon: "tweak.svg", id: "user_music_data_albums_button", action: "sort_top_list", className: "btn-compact"});
                     }
                     
                     if(functions.stats_order_by_duration !== false) {
@@ -585,7 +572,7 @@ function load_music() {
 
                     if(functions.stats_order_by_plays !== false && functions.stats_order_by_duration !== false) {
                         register_top_list_sort('user_music_data_artists_button', { plays: function() { return results.user.user_music.data.artists_plays; }, duration: function() { return results.user.user_music.data.artists_duration; }, title: functions.get_user_music_stats_top_artist_plural, music: 'artist', show: false, year: false, div_id: 'user_music_data_artists' });
-                        text += '<button class="form-control btn" style="margin: 0.5em auto; width: fit-content;" name="user_music_data_artists_button" id="user_music_data_artists_button" data-action="sort_top_list"><img src="assets/tweak.svg" class="btn_logo"><p2 id="user_music_data_artists_button_text">' + escapeHtml(functions.wrapperr_sort_plays) + '</p2></button>';
+                        text += buttonHtml({label: functions.wrapperr_sort_plays, icon: "tweak.svg", id: "user_music_data_artists_button", action: "sort_top_list", className: "btn-compact"});
                     }
 
                     if(functions.stats_order_by_duration !== false) {
@@ -600,7 +587,7 @@ function load_music() {
 
             text += "<div class='boks3'>";
 				
-				text += "<div class='boks2' style='padding: 0;'>";
+				text += "<div class='boks2 boks2-flush'>";
 
                     if(!results.user.user_music.data.user_album_oldest.error) {
                         text += "<div class='boks2'>";
@@ -619,7 +606,7 @@ function load_music() {
 
     } else if(results.user.user_music.data.track_plays == 1) {
 
-        text += "<div class='boks' data-color='mango' style='height: auto !important; width: 100%; padding-bottom: 25em; padding-top: 25em; height:10em; background-color:none;'>";
+        text += "<div class='boks section' data-color='mango'>";
 
             text += "<div class='boks3'>";
                 text += "<h1>" + ReplaceStandardStrings(functions.get_user_music_stats_title) + "</h1>";
@@ -643,7 +630,7 @@ function load_music() {
 
         } else {
 
-            text += "<div class='boks' data-color='mango' style='height: auto !important; width: 100%; padding-bottom: 25em; padding-top: 25em; height:10em; background-color:none;'>";
+            text += "<div class='boks section' data-color='mango'>";
 
                 text += "<div class='boks3'>";
 					text += "<div class='boks2'>";
@@ -651,7 +638,7 @@ function load_music() {
 							text += "<h1>" + ReplaceStandardStrings(functions.get_user_music_stats_title) + "</h1>";
 							text += "<h2>" + ReplaceStandardStrings(functions.get_user_music_stats_subtitle_none) + "</h2>";
                             text += "<p>" + ReplaceStandardStrings(functions.get_user_music_stats_subsubtitle_none) + "</p>";
-							text += '<img src="assets/img/bored.svg" style="margin: auto; display: block; width: 15em;">';
+							text += '<img src="assets/img/bored.svg" class="illustration" alt="">';
 						text += "</div>";
 					text += "</div>";
                 text += "</div>";
@@ -665,7 +652,7 @@ function load_music() {
 function oldest_movie(array, functions_data) {
     var html = "";
 
-    html += "<div class='status' id='list3' style='padding:1em;min-width:15em;'>";
+    html += "<div class='status fact-panel'>";
         html += "<div class='stats'>";
             html += ReplaceStandardStrings(functions_data.get_user_movie_stats_oldest_title).replaceAll('{movie_title}', '<b>' + escapeHtml(array.title) + "</b> (" + escapeHtml(array.year) + ")");
             
@@ -675,12 +662,11 @@ function oldest_movie(array, functions_data) {
             // Add poster
             if(functions_data.enable_posters && hasPoster(array)) {
                 html += posterImgTag(array.tautulli_server_hash, array.rating_key, array.thumb, {
-                    className: "special-poster", alt: "Movie Poster",
-                    style: "margin: 1em auto; display: block;", fallback: "assets/img/old-man.svg"
+                    className: "special-poster", alt: "Movie Poster", fallback: "assets/img/old-man.svg"
                 });
             } else {
                 // Fallback to original illustration
-                html += '<img src="assets/img/old-man.svg" style="margin: auto; display: block; width: 15em;">';
+                html += '<img src="assets/img/old-man.svg" class="illustration" alt="">';
             }
 
             if(array.year < 1950) {
@@ -701,12 +687,12 @@ function oldest_movie(array, functions_data) {
 function oldest_album(album, functions_data) {
     var html = "";
 
-    html += "<div class='status' id='list3' style='padding:1em;min-width:15em;'>";
+    html += "<div class='status fact-panel'>";
         html += "<div class='stats'>";
             html += ReplaceStandardStrings(functions_data.get_user_music_stats_oldest_album_title).replaceAll('{album_title}', '<b>' + escapeHtml(album.parent_title) + "</b> (" + escapeHtml(album.year) + ")</b>").replaceAll('{album_artist}', escapeHtml(album.grandparent_title));
 			html += "<br><br>";
             html += ReplaceStandardStrings(functions_data.get_user_music_stats_oldest_album_subtitle); 
-			html += '<br><img src="assets/img/old-man.svg" style="margin: auto; display: block; width: 15em;">';
+			html += '<br><img src="assets/img/old-man.svg" class="illustration" alt="">';
             
         html += "</div>";
     html += "</div>";
@@ -717,7 +703,7 @@ function oldest_album(album, functions_data) {
 function completion_movie(user_movie_finishing_percent, single, functions_data) {
     var html = "";
 
-    html += "<div class='status' id='list3' style='padding:1em;min-width:15em;'>";
+    html += "<div class='status fact-panel'>";
         html += "<div class='stats'>";
             var str = JSON.stringify(user_movie_finishing_percent);
 
@@ -735,7 +721,7 @@ function completion_movie(user_movie_finishing_percent, single, functions_data) 
             }
             
             if(user_movie_finishing_percent >= 90.0) {
-                html += '<img src="assets/img/champion.svg" style="margin: 1em auto; display: block; width: 15em;">';
+                html += '<img src="assets/img/champion.svg" class="illustration illustration-spaced" alt="">';
             } else {
                 html += '<br><br>';
             }
@@ -749,7 +735,7 @@ function completion_movie(user_movie_finishing_percent, single, functions_data) 
 function paused_movie(array, single, functions_data) {
     var html = "";
 
-    html += "<div class='status' id='list3' style='padding:1em;min-width:15em;'>";
+    html += "<div class='status fact-panel'>";
         if(array.paused_counter > 0) {
             var pause_time = seconds_to_time(array.paused_counter, false);
             if(!single) {
@@ -761,8 +747,7 @@ function paused_movie(array, single, functions_data) {
                     // Add poster
                     if(functions_data.enable_posters && hasPoster(array)) {
                         html += posterImgTag(array.tautulli_server_hash, array.rating_key, array.thumb, {
-                            className: "special-poster", alt: "Movie Poster",
-                            style: "margin: 1em auto; display: block;", fallback: "hide"
+                            className: "special-poster", alt: "Movie Poster", fallback: "hide"
                         });
                     }
 
@@ -777,8 +762,7 @@ function paused_movie(array, single, functions_data) {
                     // Add poster
                     if(functions_data.enable_posters && hasPoster(array)) {
                         html += posterImgTag(array.tautulli_server_hash, array.rating_key, array.thumb, {
-                            className: "special-poster", alt: "Movie Poster",
-                            style: "margin: 1em auto; display: block;", fallback: "hide"
+                            className: "special-poster", alt: "Movie Poster", fallback: "hide"
                         });
                     }
 
@@ -788,7 +772,7 @@ function paused_movie(array, single, functions_data) {
         } else {
             html += "<div class='stats'>";
                 html += '<b>' + ReplaceStandardStrings(functions_data.get_user_movie_stats_pause_title_none) + '</b>';
-                html += '<br><img src="assets/img/awards.svg" style="margin: auto; display: block; width: 15em;">';
+                html += '<br><img src="assets/img/awards.svg" class="illustration" alt="">';
                 html += "<br>";
                 html += ReplaceStandardStrings(functions_data.get_user_movie_stats_pause_subtitle_none);
             html += "</div>";
@@ -801,7 +785,7 @@ function paused_movie(array, single, functions_data) {
 function load_showbuddy(buddy_object, top_show, functions_data) {
     var html = "";
 
-    html += "<div class='status' id='list3' style='padding:1em;min-width:15em;'>";
+    html += "<div class='status fact-panel'>";
         html += "<div class='stats'>";
             if(!buddy_object.error) {
                 if(!buddy_object.buddy_found) {
@@ -811,11 +795,10 @@ function load_showbuddy(buddy_object, top_show, functions_data) {
                     // Add show poster if available
                     if(functions_data.enable_posters && hasPoster(top_show)) {
                         html += posterImgTag(top_show.tautulli_server_hash, top_show.rating_key, top_show.thumb, {
-                            className: "special-poster", alt: "Show Poster",
-                            style: "margin: 1em auto; display: block;", fallback: "assets/img/quest.svg"
+                            className: "special-poster", alt: "Show Poster", fallback: "assets/img/quest.svg"
                         });
                     } else {
-                        html += '<img src="assets/img/quest.svg" style="margin: auto; display: block; width: 15em;">';
+                        html += '<img src="assets/img/quest.svg" class="illustration" alt="">';
                     }
 
                     html += '<br>';
@@ -827,11 +810,10 @@ function load_showbuddy(buddy_object, top_show, functions_data) {
                     // Add show poster if available
                     if(functions_data.enable_posters && hasPoster(top_show)) {
                         html += posterImgTag(top_show.tautulli_server_hash, top_show.rating_key, top_show.thumb, {
-                            className: "special-poster", alt: "Show Poster",
-                            style: "margin: 1em auto; display: block;", fallback: "assets/img/social-event.svg"
+                            className: "special-poster", alt: "Show Poster", fallback: "assets/img/social-event.svg"
                         });
                     } else {
-                        html += '<img src="assets/img/social-event.svg" style="margin: auto; display: block; width: 15em;">';
+                        html += '<img src="assets/img/social-event.svg" class="illustration" alt="">';
                     }
 
                     var combined = parseInt(top_show.duration) + parseInt(buddy_object.buddy_duration);
@@ -848,7 +830,7 @@ function load_showbuddy(buddy_object, top_show, functions_data) {
 function load_longest_episode(array, functions_data) {
     var html = "";
 
-    html += "<div class='status' id='list3' style='padding:1em;min-width:15em;'>";
+    html += "<div class='status fact-panel'>";
         html += "<div class='stats'>";
             html += ReplaceStandardStrings(functions_data.get_user_show_stats_most_played_title).replaceAll('{show_episode}', '<b>' + escapeHtml(array.title) + '</b>').replaceAll('{show_title}', escapeHtml(array.grandparent_title));
 			html += '<br><br>';
@@ -856,8 +838,7 @@ function load_longest_episode(array, functions_data) {
             // Add show poster if available
             if(functions_data.enable_posters && hasPoster(array)) {
                 html += posterImgTag(array.tautulli_server_hash, array.rating_key, array.thumb, {
-                    className: "special-poster", alt: "Show Poster",
-                    style: "margin: 1em auto; display: block;", fallback: "hide"
+                    className: "special-poster", alt: "Show Poster", fallback: "hide"
                 });
                 html += '<br>';
             }
@@ -882,7 +863,7 @@ function renderBirthDecadeCard(birthDecadeData, configStrings, mediaType) {
     // Build config key prefix based on media type
     var prefix = 'get_user_' + mediaType + '_stats_birth_decade_';
 
-    html += "<div class='status' id='list3' style='padding:1em;min-width:15em;'>";
+    html += "<div class='status fact-panel'>";
         html += "<div class='stats'>";
 
         if(!birthDecadeData.error) {
@@ -896,7 +877,7 @@ function renderBirthDecadeCard(birthDecadeData, configStrings, mediaType) {
                 html += "<b>" + ReplaceStandardStrings(
                     configStrings[prefix + 'title_recent']
                         .replaceAll('{peak_year}', peak_year)
-                ).replaceAll('{age}', '<span style="font-size:1.2em;">' + escapeHtml(age) + '</span>') + "</b>";
+                ).replaceAll('{age}', '<span class="stat-emphasis">' + escapeHtml(age) + '</span>') + "</b>";
                 html += '<br><br>';
                 html += ReplaceStandardStrings(
                     configStrings[prefix + 'subtitle_recent']
@@ -906,7 +887,7 @@ function renderBirthDecadeCard(birthDecadeData, configStrings, mediaType) {
                 // Ancient birth year case
                 html += "<b>" + ReplaceStandardStrings(
                     configStrings[prefix + 'title_ancient']
-                ).replaceAll('{age}', '<span style="font-size:1.2em;">' + escapeHtml(age) + '</span>') + "</b>";
+                ).replaceAll('{age}', '<span class="stat-emphasis">' + escapeHtml(age) + '</span>') + "</b>";
                 html += '<br><br>';
                 html += ReplaceStandardStrings(
                     configStrings[prefix + 'subtitle_ancient']
@@ -916,7 +897,7 @@ function renderBirthDecadeCard(birthDecadeData, configStrings, mediaType) {
                 // Normal case
                 html += "<b>" + ReplaceStandardStrings(
                     configStrings[prefix + 'title']
-                ).replaceAll('{age}', '<span style="font-size:1.2em;">' + escapeHtml(age) + '</span>') + "</b>";
+                ).replaceAll('{age}', '<span class="stat-emphasis">' + escapeHtml(age) + '</span>') + "</b>";
                 html += '<br><br>';
                 html += ReplaceStandardStrings(
                     configStrings[prefix + 'subtitle']
@@ -925,7 +906,7 @@ function renderBirthDecadeCard(birthDecadeData, configStrings, mediaType) {
 
             // Add visualization chart if we have year distribution data
             if(birthDecadeData.raw_year_distribution && Object.keys(birthDecadeData.raw_year_distribution).length > 0) {
-                html += '<br><div style="margin: 2em auto; max-width: 600px;">';
+                html += '<br><div class="decade-chart">';
                 var chartTitle = configStrings[prefix + 'chart_title'];
                 var chartLegend = configStrings[prefix + 'chart_legend'];
                 html += renderNostalgiaChart(birthDecadeData, chartTitle, chartLegend);
@@ -995,13 +976,13 @@ function renderNostalgiaChart(birth_decade_data, chartTitle, chartLegend) {
     // Get peak year for highlighting
     var peakYear = birth_decade_data.nostalgia_peak_year;
 
-    html += '<div style="text-align: center; margin-bottom: 0.5em; font-size: 0.9em; opacity: 0.8;">' + escapeHtml(chartTitle) + '</div>';
+    html += '<div class="decade-chart-title">' + escapeHtml(chartTitle) + '</div>';
 
     // Compact histogram container
-    html += '<div style="position: relative; background: rgba(0,0,0,0.2); padding: 1em; padding-bottom: 1.5em; border-radius: 8px; height: 120px;">';
+    html += '<div class="decade-chart-frame">';
 
     // Create histogram bars
-    html += '<div style="display: flex; align-items: flex-end; height: 100%; gap: 1px; position: relative;">';
+    html += '<div class="decade-chart-bars">';
 
     for(var i = 0; i < years.length; i++) {
         var year = years[i].year;
@@ -1031,19 +1012,20 @@ function renderNostalgiaChart(birth_decade_data, chartTitle, chartLegend) {
             highlightColor = 'rgba(255, 200, 50, 1)';
         }
 
-        html += '<div style="flex: 1; height: ' + barHeight + '%; background: ' + barColor + '; border-radius: 2px 2px 0 0; cursor: pointer; transition: all 0.2s ease; position: relative;" ';
+        // Height and colour come from the data, so they stay inline (STYLE_GUIDE.md §10).
+        html += '<div class="decade-chart-bar" style="height: ' + barHeight + '%; background: ' + barColor + ';" ';
         html += 'data-bar-color="' + barColor + '" data-highlight-color="' + highlightColor + '">';
 
         // Tooltip
-        html += '<div class="tooltip" style="display: none; position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.9); color: white; padding: 6px 10px; border-radius: 6px; white-space: nowrap; font-size: 0.8em; margin-bottom: 5px; z-index: 1000; pointer-events: none;">';
-        html += '<div style="font-weight: bold;">' + year + '</div>';
+        html += '<div class="tooltip">';
+        html += '<div class="tooltip-year">' + year + '</div>';
         if(percentage > 0) {
-            html += '<div style="font-size: 0.9em; opacity: 0.9;">' + percentage.toFixed(1) + '%</div>';
+            html += '<div class="tooltip-value">' + percentage.toFixed(1) + '%</div>';
         } else {
-            html += '<div style="font-size: 0.9em; opacity: 0.6; font-style: italic;">No data</div>';
+            html += '<div class="tooltip-empty">No data</div>';
         }
         // Add triangle pointer
-        html += '<div style="position: absolute; top: 100%; left: 50%; transform: translateX(-50%); width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 5px solid rgba(0,0,0,0.9);"></div>';
+        html += '<div class="tooltip-pointer"></div>';
         html += '</div>';
 
         html += '</div>';
@@ -1052,7 +1034,7 @@ function renderNostalgiaChart(birth_decade_data, chartTitle, chartLegend) {
     html += '</div>';
 
     // X-axis with year labels
-    html += '<div style="display: flex; justify-content: space-between; margin-top: 8px; font-size: 0.7em; opacity: 0.6;">';
+    html += '<div class="decade-chart-axis">';
     html += '<div>' + minYear + '</div>';
     if(maxYear - minYear > 10) {
         html += '<div>' + Math.floor((minYear + maxYear) / 2) + '</div>';
@@ -1063,8 +1045,8 @@ function renderNostalgiaChart(birth_decade_data, chartTitle, chartLegend) {
     html += '</div>';
 
     // Legend
-    html += '<div style="margin-top: 0.8em; font-size: 0.7em; opacity: 0.7; text-align: center;">';
-    html += '<span style="color: rgba(255, 200, 50, 1);">● ' + escapeHtml(chartLegend) + '</span>';
+    html += '<div class="decade-chart-legend">';
+    html += '<span>● ' + escapeHtml(chartLegend) + '</span>';
     html += '</div>';
 
     return html;
@@ -1076,25 +1058,25 @@ function you_spent(time, category, functions_data) {
     var time_str = seconds_to_time(time, false);
 
     if(category === 'movies') {
-        html += "<div class='status' id='list3' style='padding:1em;min-width:15em;'>";
+        html += "<div class='status fact-panel'>";
             html += "<div class='stats'>";
 
                 html += ReplaceStandardStrings(functions_data.get_user_movie_stats_spent_title.replaceAll('{movie_sum_duration}', time_str));
 
-                html += '<br><img src="assets/img/watching-tv.svg" style="margin: auto; display: block; width: 15em;">';
+                html += '<br><img src="assets/img/watching-tv.svg" class="illustration" alt="">';
 
             html += "</div>";
         html += "</div>";
     } else if(category === 'shows') {
-        html += "<div class='status' id='list3' style='padding:1em;min-width:15em;'>";
+        html += "<div class='status fact-panel'>";
             
             html += ReplaceStandardStrings(functions_data.get_user_show_stats_spent_title.replaceAll('{show_sum_duration}', time_str));
 
-            html += '<br><img src="assets/img/watching-tv.svg" style="margin: auto; display: block; width: 15em;">';
+            html += '<br><img src="assets/img/watching-tv.svg" class="illustration" alt="">';
 
         html += "</div>";
     } else if(category === 'music') {
-        html += "<div class='status' id='list3' style='padding:1em;min-width:15em;'>";
+        html += "<div class='status fact-panel'>";
             html += "<div class='stats'>";
                 html += ReplaceStandardStrings(functions_data.get_user_music_stats_spent_title.replaceAll('{music_sum_duration}', time_str));
                 if(time > 3600) {
@@ -1102,11 +1084,11 @@ function you_spent(time, category, functions_data) {
                     html += '<br><br>';
                     html += ReplaceStandardStrings(functions_data.get_user_music_stats_spent_subtitle.replaceAll('{music_sum_minutes}', number_with_spaces(time_min)));
                 }
-                html += '<br><img src="assets/img/music.svg" style="margin: auto; display: block; width: 15em;">';
+                html += '<br><img src="assets/img/music.svg" class="illustration" alt="">';
                 html += "</div>";
         html += "</div>";
     } else {
-        html += "<div class='status' id='list3' style='padding:1em;min-width:15em;'>";
+        html += "<div class='status fact-panel'>";
             html += "Unknown category.";
         html += "</div>";
     }
@@ -1238,7 +1220,7 @@ function top_list_names_sort_by(array, title, div_id, button_id, functions_data)
 function load_users() {
     var text = "";
 
-    text += "<div class='boks' data-color='pistach' style='height: auto !important; width: 100%; padding-bottom: 25em; padding-top: 25em; height:10em; background-color: none;'>";
+    text += "<div class='boks section' data-color='pistach'>";
         text += "<h1>" + ReplaceStandardStrings(functions.get_year_stats_title) + "</h1>";
         text += "<h2>" + ReplaceStandardStrings(functions.get_year_stats_subtitle) + "</h2>";
         text += "<p>" + ReplaceStandardStrings(functions.get_year_stats_subsubtitle) + "</p>";
@@ -1251,7 +1233,7 @@ function load_users() {
 
                     if(functions.stats_order_by_plays !== false && functions.stats_order_by_duration !== false) {
                         register_top_list_sort('year_stats_year_users_button', { names: true, plays: function() { return results.year_stats.year_users.data.users_plays; }, duration: function() { return results.year_stats.year_users.data.users_duration; }, title: 'Top users', div_id: 'year_stats_year_users' });
-                        text += '<button class="form-control btn" style="margin: 0.5em auto; width: fit-content;" name="year_stats_year_users_button" id="year_stats_year_users_button" data-action="sort_top_list"><img src="assets/tweak.svg" class="btn_logo"><p2 id="year_stats_year_users_button_text">' + escapeHtml(functions.wrapperr_sort_plays) + '</p2></button>';
+                        text += buttonHtml({label: functions.wrapperr_sort_plays, icon: "tweak.svg", id: "year_stats_year_users_button", action: "sort_top_list", className: "btn-compact"});
                     }
                     
                     if(functions.stats_order_by_duration !== false) {
@@ -1269,7 +1251,7 @@ function load_users() {
                 var time = 0;
 
                 text += "<div class='boks2'>";
-                    text += "<div class='status' id='list3' style='padding:1em;min-width:15em;'>";
+                    text += "<div class='status fact-panel'>";
                         text += "<div class='stats'>";
 
                             if(functions.get_year_stats_movies && results.year_stats.year_movies.data.movie_plays > 0) {
@@ -1298,7 +1280,7 @@ function load_users() {
                                 text += ReplaceStandardStrings(functions.get_year_stats_duration_sum_title).replaceAll('{all_duration_sum}', '<b>' + escapeHtml(time_all) + '</b>');
                             }
 
-                            text += '<img src="assets/img/home.svg" style="margin: auto; display: block; width: 15em;">';
+                            text += '<img src="assets/img/home.svg" class="illustration" alt="">';
 
                         text += "</div>";
                     text += "</div>";
@@ -1314,7 +1296,7 @@ function load_users() {
 
                     if(functions.stats_order_by_plays !== false && functions.stats_order_by_duration !== false) {
                         register_top_list_sort('year_stats_year_movies_button', { plays: function() { return results.year_stats.year_movies.data.movies_plays; }, duration: function() { return results.year_stats.year_movies.data.movies_duration; }, title: 'Top movies', music: false, show: false, year: true, div_id: 'year_stats_year_movies' });
-                        text += '<button class="form-control btn" style="margin: 0.5em auto; width: fit-content;" name="year_stats_year_movies_button" id="year_stats_year_movies_button" data-action="sort_top_list"><img src="assets/tweak.svg" class="btn_logo"><p2 id="year_stats_year_movies_button_text">' + escapeHtml(functions.wrapperr_sort_plays) + '</p2></button>';
+                        text += buttonHtml({label: functions.wrapperr_sort_plays, icon: "tweak.svg", id: "year_stats_year_movies_button", action: "sort_top_list", className: "btn-compact"});
                     }
 
                     if(functions.stats_order_by_duration !== false) {
@@ -1331,7 +1313,7 @@ function load_users() {
 
                     if(functions.stats_order_by_plays !== false && functions.stats_order_by_duration !== false) {
                         register_top_list_sort('year_stats_year_shows_button', { plays: function() { return results.year_stats.year_shows.data.shows_plays; }, duration: function() { return results.year_stats.year_shows.data.shows_duration; }, title: 'Top shows', music: false, show: true, year: false, div_id: 'year_stats_year_shows' });
-                        text += '<button class="form-control btn" style="margin: 0.5em auto; width: fit-content;" name="year_stats_year_shows_button" id="year_stats_year_shows_button" data-action="sort_top_list"><img src="assets/tweak.svg" class="btn_logo"><p2 id="year_stats_year_shows_button_text">' + escapeHtml(functions.wrapperr_sort_plays) + '</p2></button>';
+                        text += buttonHtml({label: functions.wrapperr_sort_plays, icon: "tweak.svg", id: "year_stats_year_shows_button", action: "sort_top_list", className: "btn-compact"});
                     }
                     
                     if(functions.stats_order_by_duration !== false) {
@@ -1348,7 +1330,7 @@ function load_users() {
 
                     if(functions.stats_order_by_plays !== false && functions.stats_order_by_duration !== false) {
                         register_top_list_sort('year_stats_year_music_button', { plays: function() { return results.year_stats.year_music.data.artists_plays; }, duration: function() { return results.year_stats.year_music.data.artists_duration; }, title: 'Top artists', music: 'artist', show: false, year: false, div_id: 'year_stats_year_music' });
-                        text += '<button class="form-control btn" style="margin: 0.5em auto; width: fit-content;" name="year_stats_year_music_button" id="year_stats_year_music_button" data-action="sort_top_list"><img src="assets/tweak.svg" class="btn_logo"><p2 id="year_stats_year_music_button_text">' + escapeHtml(functions.wrapperr_sort_plays) + '</p2></button>';
+                        text += buttonHtml({label: functions.wrapperr_sort_plays, icon: "tweak.svg", id: "year_stats_year_music_button", action: "sort_top_list", className: "btn-compact"});
                     }
                     
                     if(functions.stats_order_by_duration !== false) {
@@ -1370,14 +1352,14 @@ function load_users() {
 function load_outro() {
     var text = "";
 
-    text += "<div class='boks' data-color='charcoal' style='height: auto !important; width: 100%; padding-bottom: 15em; padding-top: 15em; height:10em; background-color:none;'>";
+    text += "<div class='boks section section-bookend' data-color='charcoal'>";
         text += "<div class='boks3'>";
             
-            text += "<div class='boks2' style='margin: auto 0;'>";
-                text += '<img src="assets/img/new-years.svg" style="width:100%; ">';
+            text += "<div class='boks2 bookend-text'>";
+                text += '<img src="assets/img/new-years.svg" class="illustration-full" alt="">';
             text += "</div>";
 
-            text += "<div class='boks2' style='margin: auto 0;'>";
+            text += "<div class='boks2 bookend-text'>";
                 text += "<h1>" + ReplaceStandardStrings(functions.stats_outro_title) + "</h1>";
                 text += "<h2>" + ReplaceStandardStrings(functions.stats_outro_subtitle) + "</h2>";
             text += "</div>";
@@ -1385,42 +1367,23 @@ function load_outro() {
         text += "</div>";
         text += "<div class='boks3'>";
 
-            text += "<div class='boks2' style='margin-top:5em;'>";
-                
+            text += "<div class='boks2 section-actions'>";
+
             if(!link_mode && functions.create_share_links) {
 
-                text += "<div class='form-group' id='share_wrapped_div' style=''>";
-                    text += "<button class='form-control btn' name='share_wrapped_button' id='share_wrapped_button' data-action='create_wrapped_link'>";
-                        text += "<img src='assets/share.svg' class='btn_logo'>";
-                        text += "<p2 id='share_wrapped_button_text'>Share wrapped page</p2>";
-                    text += "</button>";
+                text += "<div class='form-group' id='share_wrapped_div'>";
+                    text += buttonHtml({label: pageText("wrapperr_share_button"), icon: "share.svg", id: "share_wrapped_button", action: "create_wrapped_link"});
+                    text += "<div class='form-message' id='share_wrapped_button_message'></div>";
                 text += "</div>";
 
-                text += "<div class='form-group' id='share_wrapped_results_title_div' style='margin: 0; display: none;'>";
-                    text += "<p style='margin: 0'>Shareable link (valid for 7 days):</p>";
-                text += "</div>";
-
-                text += "<div class='form-group' id='share_wrapped_results_div' style='display: none; flex-direction: row; flex-wrap: wrap; align-content: flex-start; justify-content: center; align-items: flex-start; border-radius: 6px; margin: 0 0 0.5em 0; padding: 0.5em;'>";
-                        text += "<div class='form-control btn' id='share_wrapped_delete_button' style='background-color: var(--white); cursor: default;'>";
-                            text += "<span id='share_wrapped_results_url' class='share_wrapped_url' style=''></span>";
-                            text += "<img id='share_wrapped_copy' src='assets/share.svg' style='' title='Click to copy the URL' data-action='copy_link_user'>";
-
-                            if(functions.plex_auth) {
-                                text += "<img id='share_wrapped_delete' src='assets/trash.svg' style='' title='Click to delete this URL' data-action='delete_new_link_user'>";
-                            }
-
-                            text += "</div>";
-                text += "</div>";
+                text += shareLinkHtml('wrapped_link', functions.plex_auth ? 'delete_new_link_user' : '');
 
             }
-                
+
                 var url_home = window.location.href.split('?')[0];
 
-                text += "<div class='form-group' id='return_home_div' style=''>";
-                    text += `<button class='form-control btn' name='return_home_button' id='return_home_button' data-action='go_to' data-href='` + escapeHtml(url_home) + `'>`;
-                        text += "<img src='assets/restart.svg' class='btn_logo'>";
-                        text += "<p2 id='return_home_text'>Return</p2>";
-                    text += "</button>";
+                text += "<div class='form-group' id='return_home_div'>";
+                    text += buttonHtml({label: pageText("wrapperr_return"), icon: "restart.svg", id: "return_home_button", action: "go_to", data: {href: url_home}});
                 text += "</div>";
 
             text += "</div>";
@@ -1434,7 +1397,6 @@ function load_outro() {
 function create_wrapped_link() {
 
     document.getElementById("share_wrapped_button").disabled = true;
-    document.getElementById("share_wrapped_button").style.opacity = '0.5';
 
     // The server builds the shared statistics again and adds its own page
     // text, so only the user is sent.
@@ -1459,26 +1421,22 @@ function create_wrapped_link() {
         try {
             var result= JSON.parse(this.responseText);
         } catch(error) {
-            alert("API response can't be parsed.");
+            showFormMessage('share_wrapped_button_message', pageText('wrapperr_api_error'), 'error');
             console.log('Error: ' + error);
             console.log(this.responseText);
             document.getElementById("share_wrapped_button").disabled = false;
-            document.getElementById("share_wrapped_button").style.opacity = '1';
             return;
         }
 
         if(result.error) {
-            alert(result.error);
+            showFormMessage('share_wrapped_button_message', result.error, 'error');
             document.getElementById("share_wrapped_button").disabled = false;
-            document.getElementById("share_wrapped_button").style.opacity = '1';
 
         } else {
-            document.getElementById('share_wrapped_results_url').textContent = window.location.href.split('?')[0] + '?hash=' + result.data;
-            document.getElementById('share_wrapped_results_title_div').style.display = 'block';
-            document.getElementById('share_wrapped_results_div').style.display = 'flex';
+            showFormMessage('share_wrapped_button_message', '');
+            showShareLink('wrapped_link', window.location.href.split('?')[0] + '?hash=' + result.data);
 
             document.getElementById("share_wrapped_button").disabled = true;
-            document.getElementById("share_wrapped_button").style.opacity = '0.5';
         }
     }
     };
@@ -1508,21 +1466,9 @@ function seconds_to_time(seconds, comma) {
     return time;
 }
 
-function copy_link_user() {
-
-    /* Get the text field */
-    var copyText = document.getElementById("share_wrapped_results_url").textContent
-
-    /* Copy the text inside the text field */
-    navigator.clipboard.writeText(copyText)
-
-    alert("URL copied to clipboard.")
-
-}
-
 function delete_new_link_user() {
 
-    if(!confirm('Are you sure you want to delete this link?')) {
+    if(!confirm(pageText('wrapperr_share_link_delete_confirm'))) {
         return;
     }
 
@@ -1537,17 +1483,16 @@ function delete_new_link_user() {
                 var result= JSON.parse(this.responseText);
             } catch(error) {
                 console.log('Failed to parse Wrapperr response. Response: ' + this.responseText)
+                showFormMessage('wrapped_link_message', pageText('wrapperr_api_error'), 'error');
+                return;
             }
             
             if(!result.error) {
-                document.getElementById('share_wrapped_results_url').textContent = "";
-                document.getElementById('share_wrapped_results_title_div').style.display = 'none';
-                document.getElementById('share_wrapped_results_div').style.display = 'none';
+                showShareLink('wrapped_link', '');
 
                 document.getElementById("share_wrapped_button").disabled = false;
-                document.getElementById("share_wrapped_button").style.opacity = '1';
             } else {
-                console.log(result.error);
+                showFormMessage('wrapped_link_message', result.error, 'error');
             }
 
         }
@@ -1595,7 +1540,7 @@ function decade_bar_hover(event, entering) {
     bar.style.transform = entering ? 'scaleY(1.1)' : 'scaleY(1)';
     var tooltip = bar.querySelector('.tooltip');
     if(tooltip) {
-        tooltip.style.display = entering ? 'block' : 'none';
+        tooltip.classList.toggle('tooltip-visible', entering);
     }
 }
 
@@ -1614,7 +1559,6 @@ document.addEventListener('error', function(event) {
 registerActions({
     sort_top_list: function(button) { sort_top_list(button); },
     create_wrapped_link: function() { create_wrapped_link(); },
-    copy_link_user: function() { copy_link_user(); },
     delete_new_link_user: function() { delete_new_link_user(); }
 });
 

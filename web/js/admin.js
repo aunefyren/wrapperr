@@ -5,7 +5,7 @@ function topFunction() {
 
 function login_menu(basic_auth) {
     topFunction();
-    var html = '<h2>Admin Login</h2>';
+    var html = '<h2>Admin login</h2>';
     
     html += '<form id="password_login_form" data-submit="log_in" data-basic-auth="' + (basic_auth === true) + '">'
 
@@ -24,7 +24,7 @@ function login_menu(basic_auth) {
 
     } else {
 
-        html += '<div class="form-group newline"><p2>Your browser will ask for the admin username and password.</p2></div>';
+        html += '<div class="form-group newline"><span class="form-note">Your browser will ask for the admin username and password.</span></div>';
 
     }
 
@@ -39,11 +39,11 @@ function login_menu(basic_auth) {
     }
 
     html += '<div class="form-group newline">';
-    html += '<div id="password_login_form_error"></div>';
+    html += '<div class="form-message" id="password_login_form_error"></div>';
     html += '</div>';
 
     html += '<div class="form-group newline">';
-    html += `<button type="submit" class="form-control btn" id="log_in_button"><img src="${root}/assets/done.svg" class="btn_logo"><p2>Log in</p2></button>`;
+    html += buttonHtml({label: "Log in", icon: "done.svg", id: "log_in_button", type: "submit"});
     html += '</div>';
 
     html += '</form>';
@@ -54,7 +54,6 @@ function log_in(basic_auth) {
 
     // Disable button
     document.getElementById("log_in_button").disabled = true;
-    document.getElementById("log_in_button").style.opacity = '0.5';
 
     // Get variables. With HTTP Basic the browser supplies the username and
     // password after the server's challenge.
@@ -83,7 +82,6 @@ function log_in(basic_auth) {
             } catch(error) {
                 console.log('Failed to parse API response. Response: ' + this.responseText)
                 document.getElementById("log_in_button").disabled = false;
-                document.getElementById("log_in_button").style.opacity = '1';
                 var password_field = document.getElementById('password');
                 if(password_field) { password_field.value = ''; }
                 return;
@@ -91,9 +89,8 @@ function log_in(basic_auth) {
             
             if(result.error) {
                 try {
-                    document.getElementById("password_login_form_error").textContent = result.error;
+                    showFormMessage('password_login_form_error', result.error, 'error');
                     document.getElementById("log_in_button").disabled = false;
-                    document.getElementById("log_in_button").style.opacity = '1';
                     document.getElementById('password').value = '';
                 } catch(e) {
                     console.log("Failed to reset input fields. Error: " + e)
@@ -133,11 +130,11 @@ function set_password_form() {
     html += '</div>';
 
     html += '<div class="form-group newline">';
-    html += '<div id="password_form_error"></div>';
+    html += '<div class="form-message" id="password_form_error"></div>';
     html += '</div>';
 
     html += '<div class="form-group newline">';
-    html += `<button type="submit" class="form-control btn" id="create_admin_button"><img src="${root}/assets/done.svg" class="btn_logo"><p2>Create account</p2></button>`;
+    html += buttonHtml({label: "Create account", icon: "done.svg", id: "create_admin_button", type: "submit"});
     html += '</div>';
 
     html += '</form>';
@@ -148,17 +145,15 @@ function set_password() {
 
     // Disable button
     document.getElementById("create_admin_button").disabled = true;
-    document.getElementById("create_admin_button").style.opacity = '0.5';
 
     // Check password match
     if(document.getElementById('password').value != document.getElementById('password_2').value) {
-        alert("The passwords must match.");
+        showFormMessage('password_form_error', 'The passwords must match.', 'error');
         document.getElementById('password').value = "";
         document.getElementById('password_2').value = "";
         document.getElementById('password').focus();
 
         document.getElementById("create_admin_button").disabled = false;
-        document.getElementById("create_admin_button").style.opacity = '1';
         return false;
     } else {
         password = document.getElementById('password').value;
@@ -178,14 +173,12 @@ function set_password() {
             } catch(error) {
                 console.log('Failed to parse API response. Response: ' + this.responseText)
                 document.getElementById("create_admin_button").disabled = false;
-                document.getElementById("create_admin_button").style.opacity = '1';
                 return;
             }
             
             if(result.error) {
-                document.getElementById("password_form_error").textContent = result.error;
+                showFormMessage('password_form_error', result.error, 'error');
                 document.getElementById("create_admin_button").disabled = false;
-                document.getElementById("create_admin_button").style.opacity = '1';
             } else {
                 location.reload();
             }
@@ -202,7 +195,7 @@ function update_password_form() {
     topFunction();
 
     var html = '<div class="form-group newline">';
-    html += `<button class="form-control btn" name="admin_menu_return_button" id="admin_menu_return_button" data-action="get_config"><img src="${root}/assets/trash.svg" class="btn_logo"></img><p2 id="admin_menu_return_button_text">Return</p2></button>`;
+    html += buttonHtml({label: "Return", icon: "restart.svg", id: "admin_menu_return_button", action: "get_config"});
     html += '</div>';
 
     html += '<div class="form-group newline">';
@@ -232,11 +225,11 @@ function update_password_form() {
     html += '</div>';
 
     html += '<div class="form-group newline">';
-    html += '<div id="password_form_error"></div>';
+    html += '<div class="form-message" id="password_form_error"></div>';
     html += '</div>';
 
     html += '<div class="form-group newline">';
-    html += `<button type="submit" class="form-control btn" data-action="update_password" id="update_admin_button"><img src="${root}/assets/done.svg" class="btn_logo"><p2>Update account</p2></button>`;
+    html += buttonHtml({label: "Update account", icon: "done.svg", id: "update_admin_button", action: "update_password", type: "submit"});
     html += '</div>';
 
     html += '</form>';
@@ -289,20 +282,20 @@ function renderMfaSection(enabled) {
     var html = '';
 
     if(enabled) {
-        html += '<div class="form-group newline"><p2>MFA is <b>enabled</b> for the admin account.</p2></div>';
+        html += '<div class="form-group newline"><span class="form-note">MFA is <b>enabled</b> for the admin account.</span></div>';
         html += '<div class="form-group newline">';
         html += '<label for="mfa_disable_password">Confirm admin password to disable:</label>';
         html += '<input type="password" class="form-control" id="mfa_disable_password" value="" autocomplete="off" />';
         html += '</div>';
-        html += '<div class="form-group newline"><div id="mfa_error" style="color:#ff6b6b;"></div></div>';
+        html += '<div class="form-group newline"><div class="form-message" id="mfa_error"></div></div>';
         html += '<div class="form-group newline">';
-        html += `<button type="button" class="form-control btn" data-action="mfa_disable" id="mfa_disable_button"><img src="${root}/assets/trash.svg" class="btn_logo"><p2>Disable MFA</p2></button>`;
+        html += buttonHtml({label: "Disable MFA", icon: "trash.svg", id: "mfa_disable_button", action: "mfa_disable", type: "button"});
         html += '</div>';
     } else {
-        html += '<div class="form-group newline"><p2>MFA is <b>disabled</b>. Enable it to require a one-time code from an authenticator app at admin login.</p2></div>';
-        html += '<div class="form-group newline"><div id="mfa_error" style="color:#ff6b6b;"></div></div>';
+        html += '<div class="form-group newline"><span class="form-note">MFA is <b>disabled</b>. Enable it to require a one-time code from an authenticator app at admin login.</span></div>';
+        html += '<div class="form-group newline"><div class="form-message" id="mfa_error"></div></div>';
         html += '<div class="form-group newline">';
-        html += `<button type="button" class="form-control btn" data-action="mfa_enroll" id="mfa_enroll_button"><img src="${root}/assets/done.svg" class="btn_logo"><p2>Enable MFA</p2></button>`;
+        html += buttonHtml({label: "Enable MFA", icon: "done.svg", id: "mfa_enroll_button", action: "mfa_enroll", type: "button"});
         html += '</div>';
     }
 
@@ -312,7 +305,7 @@ function renderMfaSection(enabled) {
 // mfa_enroll requests a new secret + QR code and renders the activation form.
 function mfa_enroll() {
     var btn = document.getElementById("mfa_enroll_button");
-    if(btn) { btn.disabled = true; btn.style.opacity = '0.5'; }
+    if(btn) { btn.disabled = true; }
 
     var xhttp = new XMLHttpRequest();
     xhttp.onreadystatechange = function() {
@@ -320,13 +313,13 @@ function mfa_enroll() {
             try {
                 var result = JSON.parse(this.responseText);
             } catch(error) {
-                document.getElementById("mfa_error").innerHTML = 'Failed to parse API response.';
+                showFormMessage('mfa_error', 'Failed to parse API response.', 'error');
                 return;
             }
 
             if(result.error) {
-                document.getElementById("mfa_error").textContent = result.error;
-                if(btn) { btn.disabled = false; btn.style.opacity = '1'; }
+                showFormMessage('mfa_error', result.error, 'error');
+                if(btn) { btn.disabled = false; }
                 return;
             }
 
@@ -345,11 +338,11 @@ function renderMfaActivate(data) {
     if(!section) { return; }
 
     var html = '';
-    html += '<div class="form-group newline"><p2>Scan this QR code with your authenticator app, then enter the generated code to activate.</p2></div>';
+    html += '<div class="form-group newline"><span class="form-note">Scan this QR code with your authenticator app, then enter the generated code to activate.</span></div>';
     html += '<div class="form-group newline">';
-    html += '<img src="' + data.qr_code_base64 + '" alt="MFA QR code" style="display:block; margin: 0 auto; width:200px; height:200px;" />';
+    html += '<img src="' + data.qr_code_base64 + '" alt="MFA QR code" class="mfa-qr" />';
     html += '</div>';
-    html += '<div class="form-group newline"><p2>Or enter this secret manually:</p2><br><code style="word-break: break-all;">' + escapeHtml(data.secret) + '</code></div>';
+    html += '<div class="form-group newline"><span class="form-note">Or enter this secret manually:</span><br><code class="mfa-secret">' + escapeHtml(data.secret) + '</code></div>';
     // Keep the secret available for the activation request.
     html += '<input type="hidden" id="mfa_secret" value="' + escapeHtml(data.secret) + '" />';
     html += '<div class="form-group newline">';
@@ -360,12 +353,12 @@ function renderMfaActivate(data) {
     html += '<label for="mfa_activate_password">Current admin password:</label>';
     html += '<input type="password" class="form-control" id="mfa_activate_password" value="" autocomplete="current-password" />';
     html += '</div>';
-    html += '<div class="form-group newline"><div id="mfa_error" style="color:#ff6b6b;"></div></div>';
+    html += '<div class="form-group newline"><div class="form-message" id="mfa_error"></div></div>';
     html += '<div class="form-group">';
-    html += `<button type="button" class="form-control btn" data-action="mfa_activate" id="mfa_activate_button"><img src="${root}/assets/done.svg" class="btn_logo"><p2>Activate</p2></button>`;
+    html += buttonHtml({label: "Activate", icon: "done.svg", id: "mfa_activate_button", action: "mfa_activate", type: "button"});
     html += '</div>';
     html += '<div class="form-group">';
-    html += `<button type="button" class="form-control btn" data-action="loadMfaSection" id="mfa_cancel_button"><p2>Cancel</p2></button>`;
+    html += buttonHtml({label: "Cancel", icon: "close.svg", id: "mfa_cancel_button", action: "loadMfaSection", type: "button"});
     html += '</div>';
 
     section.innerHTML = html;
@@ -375,7 +368,7 @@ function renderMfaActivate(data) {
 // admin password.
 function mfa_activate() {
     var btn = document.getElementById("mfa_activate_button");
-    if(btn) { btn.disabled = true; btn.style.opacity = '0.5'; }
+    if(btn) { btn.disabled = true; }
 
     var form = {
         "secret" : document.getElementById('mfa_secret').value,
@@ -389,13 +382,13 @@ function mfa_activate() {
             try {
                 var result = JSON.parse(this.responseText);
             } catch(error) {
-                document.getElementById("mfa_error").innerHTML = 'Failed to parse API response.';
+                showFormMessage('mfa_error', 'Failed to parse API response.', 'error');
                 return;
             }
 
             if(result.error) {
-                document.getElementById("mfa_error").textContent = result.error;
-                if(btn) { btn.disabled = false; btn.style.opacity = '1'; }
+                showFormMessage('mfa_error', result.error, 'error');
+                if(btn) { btn.disabled = false; }
                 return;
             }
 
@@ -411,7 +404,7 @@ function mfa_activate() {
 // mfa_disable clears MFA after confirming the admin password.
 function mfa_disable() {
     var btn = document.getElementById("mfa_disable_button");
-    if(btn) { btn.disabled = true; btn.style.opacity = '0.5'; }
+    if(btn) { btn.disabled = true; }
 
     var form = { "admin_password" : document.getElementById('mfa_disable_password').value };
 
@@ -421,13 +414,13 @@ function mfa_disable() {
             try {
                 var result = JSON.parse(this.responseText);
             } catch(error) {
-                document.getElementById("mfa_error").innerHTML = 'Failed to parse API response.';
+                showFormMessage('mfa_error', 'Failed to parse API response.', 'error');
                 return;
             }
 
             if(result.error) {
-                document.getElementById("mfa_error").textContent = result.error;
-                if(btn) { btn.disabled = false; btn.style.opacity = '1'; }
+                showFormMessage('mfa_error', result.error, 'error');
+                if(btn) { btn.disabled = false; }
                 return;
             }
 
@@ -444,17 +437,15 @@ function update_password() {
 
     // Disable button
     document.getElementById("update_admin_button").disabled = true;
-    document.getElementById("update_admin_button").style.opacity = '0.5';
 
     // Check password match
     if(document.getElementById('password').value != document.getElementById('password_2').value) {
-        alert("The passwords must match.");
+        showFormMessage('password_form_error', 'The passwords must match.', 'error');
         document.getElementById('password').value = "";
         document.getElementById('password_2').value = "";
         document.getElementById('password').focus();
 
         document.getElementById("update_admin_button").disabled = false;
-        document.getElementById("update_admin_button").style.opacity = '1';
         return false;
     } else {
         password = document.getElementById('password').value;
@@ -473,17 +464,15 @@ function update_password() {
             try {
                 var result= JSON.parse(this.responseText);
             } catch(error) {
-                document.getElementById("password_form_error").innerHTML = 'Failed to parse API response.';
+                showFormMessage('password_form_error', 'Failed to parse API response.', 'error');
                 console.log('Failed to parse API response. Response: ' + this.responseText)
                 document.getElementById("update_admin_button").disabled = false;
-                document.getElementById("update_admin_button").style.opacity = '1';
                 return;
             }
             
             if(result.error) {
-                document.getElementById("password_form_error").textContent = result.error;
+                showFormMessage('password_form_error', result.error, 'error');
                 document.getElementById("update_admin_button").disabled = false;
-                document.getElementById("update_admin_button").style.opacity = '1';
             } else {
                 // Changing the account ends every admin session, this one
                 // included.
@@ -504,11 +493,11 @@ function loadAdminPage() {
     var html = `
     <div class="admin-button-group">
     <div class="form-group">`;
-    html += `<button class="form-control btn" data-action="update_password_form"><img src="${root}/assets/config.svg" class="btn_logo"><p2>Admin settings</p2></button>`;
+    html += buttonHtml({label: "Admin settings", icon: "config.svg", action: "update_password_form"});
     html += `</div>`;
 
     html += `<div class="form-group">`;
-    html += `<button class="form-control btn" name="plex_signout_button" id="plex_signout_button" data-action="sign_out"><img src="${root}/assets/close.svg" class="btn_logo"></img><p2 id="plex_signout_button_text">Sign Out</p2></button>`;
+    html += buttonHtml({label: "Sign out", icon: "close.svg", id: "plex_signout_button", action: "sign_out"});
     html += `</div>
     </div>
     `;
@@ -518,52 +507,48 @@ function loadAdminPage() {
     html += `</div>`;
 
     html += `<div class="form-group newline">`;
-    html += `<button class="form-control btn" data-action="TautulliPageRedirect" id="set_tautulli_settings"><img src="${root}/assets/config.svg" class="btn_logo"><p2>Tautulli settings</p2></button>`;
+    html += buttonHtml({label: "Tautulli settings", icon: "config.svg", id: "set_tautulli_settings", action: "TautulliPageRedirect"});
     html += `</div>`;
 
     html += `<div class="form-group newline">`;
-    html += `<button class="form-control btn" data-action="SettingsPageRedirect" id="set_wrapperr_settings"><img src="${root}/assets/config.svg" class="btn_logo"><p2>Wrapperr settings</p2></button>`;
+    html += buttonHtml({label: "Wrapperr settings", icon: "config.svg", id: "set_wrapperr_settings", action: "SettingsPageRedirect"});
     html += `</div>`;
 
     html += `<div class="form-group newline">`;
-    html += `<button class="form-control btn" data-action="CustomizationPageRedirect" id="set_wrapperr_customization"><img src="${root}/assets/config.svg" class="btn_logo"><p2>Wrapperr customization</p2></button>`;
+    html += buttonHtml({label: "Wrapperr customization", icon: "config.svg", id: "set_wrapperr_customization", action: "CustomizationPageRedirect"});
     html += `</div>`;
 
     html += `<div class="form-group newline">`;
-    html += `<button class="form-control btn" data-action="CachingPageRedirect" id="caching_menu"><img src="${root}/assets/download.svg" class="btn_logo"><p2>Caching</p2></button>`;
+    html += buttonHtml({label: "Caching", icon: "download.svg", id: "caching_menu", action: "CachingPageRedirect"});
     html += `</div>`;
 
     html += `<div class="form-group newline">`;
-    html += `<button class="form-control btn" data-action="LogsPageRedirect" id="log_menu"><img src="${root}/assets/document.svg" class="btn_logo"><p2>Log</p2></button>`;
+    html += buttonHtml({label: "Log", icon: "document.svg", id: "log_menu", action: "LogsPageRedirect"});
     html += `</div>`;
 
     html += `<div class="form-group newline">`;
-    html += `<button class="form-control btn" data-action="UsersPageRedirect" id="log_menu"><img src="${root}/assets/users.svg" class="btn_logo"><p2>Users</p2></button>`;
+    html += buttonHtml({label: "Users", icon: "users.svg", id: "users_menu", action: "UsersPageRedirect"});
     html += `</div>`;
 
     document.getElementById("setup").innerHTML = html;
 
     if(timezone === '') {
-        document.getElementById("set_wrapperr_settings").style.border = '0.15em dashed var(--red)';
+        document.getElementById("set_wrapperr_settings").classList.add('btn-needs-setup');
         document.getElementById("caching_menu").disabled = true;
-        document.getElementById("caching_menu").style.opacity = '0.5';
     }
 
     if(wrapped_start === '' || wrapped_end === '') {
-        document.getElementById("set_wrapperr_customization").style.border = '0.15em dashed var(--red)';
+        document.getElementById("set_wrapperr_customization").classList.add('btn-needs-setup');
         document.getElementById("caching_menu").disabled = true;
-        document.getElementById("caching_menu").style.opacity = '0.5';
     }
 
     if(tautulli[0].tautulli_ip === '' || tautulli[0].tautulli_apikey === '' || tautulli[0].tautulli_length === '' || tautulli[0].tautulli_port == 0 || tautulli[0].tautulli_length == 0) {
-        document.getElementById("set_tautulli_settings").style.border = '0.15em dashed var(--red)';
+        document.getElementById("set_tautulli_settings").classList.add('btn-needs-setup');
         document.getElementById("caching_menu").disabled = true;
-        document.getElementById("caching_menu").style.opacity = '0.5';
     }
 
     if(!use_logs) {
         document.getElementById("log_menu").disabled = true;
-        document.getElementById("log_menu").style.opacity = '0.5';
     }
 }
 

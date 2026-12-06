@@ -11,12 +11,13 @@
     --lightblue: #71d2fc;
     --blue: #277DA1;
     --white: #f1f1f1;
-    --black: #181818;;
+    --black: #181818;
+    --grey: #d3d3d3;
     --charcoal: #414141;
     --charcoal-accent-red: 65;
     --charcoal-accent-green: 65;
     --charcoal-accent-blue: 65;
-} 
+}
 
 html {
     height: 100%;
@@ -27,7 +28,7 @@ body {
     box-sizing: border-box;
     padding: 0;
     top: 0;
-    font-family: 'Roboto', serif;
+    font-family: 'Roboto', sans-serif;
     font-weight: normal;
     display: flex;
     flex-direction: column;
@@ -43,7 +44,7 @@ body {
     margin: 1em 0.5em;
     width: 90%;
     padding: 0.5em;
-    border-radius: 6px;
+    border-radius: 0.5em;
     box-shadow: 0 2px 2px 0 rgba(0, 0, 0, 0.2), 0 1px 1px 0 rgba(0, 0, 0, 0.19);
     color: var(--white);
     border: var(--yellow) 0.25em solid; 
@@ -85,6 +86,7 @@ form {
     display: inline-block;
     padding: 0.5em 1em;
     box-sizing: border-box;
+    max-width: 100%;
 }
 
 .newline {
@@ -127,20 +129,20 @@ form {
     justify-content: center;
     align-items: flex-start;
     margin: 0.5em;
-    border-radius: 6px;
+    border-radius: 0.5em;
     width: auto;
     background-color: var(--queenblue);
 }
 
-#plural {
+.form_block-plural {
     background-color: var(--queenblue);
 }
 
-#singular {
+.form_block-singular {
     background-color: var(--blue);
 }
 
-#none {
+.form_block-none {
     background-color: var(--cadetblue);
 }
 
@@ -148,14 +150,18 @@ label {
     display: block;
     margin: 0.25em 0;
     text-align: center;
-    display: block;
+    cursor: pointer;
 }
 
 textarea {
     overflow-x: hidden;
     resize: vertical;
     min-height: 2em;
-    font-family: 'Roboto', serif !important;
+    font-family: 'Roboto', sans-serif !important;
+}
+
+textarea.textarea-tall {
+    min-height: 5em;
 }
 
 .form-control {
@@ -186,7 +192,6 @@ input[type="text"] {
     align-content: center;
     justify-content: center;
     align-items: center;
-    max-width: 20em;
     margin: auto;
 }
 
@@ -195,10 +200,6 @@ input[type="text"] {
     height: 1em;
     margin: 0;
     padding: 0 0.5em 0 0;
-}
-
-label {
-	cursor: pointer;
 }
 
 input[type="checkbox" i] {
@@ -226,12 +227,13 @@ h3 {
     margin: 0.5em 0;
 }
 
-p{
-
+/* Button label (STYLE_GUIDE.md §5.2) and a line of explanation in a form. */
+.btn-label, .form-note {
+    font-size: 1.25em;
 }
 
-p2 {
-    font-size: 1.25em;
+.btn-label {
+    color: var(--black);
 }
 
 hr {
@@ -242,6 +244,8 @@ hr {
 
 a {
     text-align: center;
+    color: inherit;
+    text-decoration: underline;
 }
 
 .warning {
@@ -264,103 +268,8 @@ a {
     margin: 2em 0.5em;
     width: 90%;
     padding: 0.5em;
-    border-radius: 6px;
-    color: var(--white);
-}
-
-.footer-elements {
-    width: fit-content;
-    height: fit-content;
-    margin: auto;
-    color: var(--white);
-    text-align: center;
-    background-color: rgba(var(--charcoal-accent-red), var(--charcoal-accent-green), var(--charcoal-accent-blue), 0.75);
-    padding: 0.5em;
-    color: var(--white);
-    border: var(--yellow) 0.12em solid;
     border-radius: 0.5em;
-  }
-
-#cache, #log {
-    width: 100%;
-    margin: 0;
-}
-
-#cache_results, #log_results {
-    padding: 0;
-    margin: 1em;
-    border: 1px solid var(--yellow);
-    width: auto;
-}
-
-.cacher-table, .log-table {
-    width: 100%;
-    overflow: scroll;
-    border-spacing: 0;
-}
-
-.cacher-th, .cacher-td, .log-th, .log-td {
-    padding: 0.25em;
-    border: 1px solid var(--yellow);
-    background-color: var(--charcoal);
     color: var(--white);
-}
-
-.cacher-th, .log-th {
-    text-align: center;
-}
-
-.cacher-td, .log-td {
-    text-align: right;
-}
-
-.users-module {
-    width: 100%;
-    width: -webkit-fill-available;
-    width: -moz-available;
-    margin: 1em;
-    display: flex;
-    flex-direction: column;
-    flex-wrap: wrap;
-    align-content: center;
-    justify-content: center;
-    align-items: center;
-    border: 1px solid var(--yellow);
-    background-color: var(--charcoal);
-    color: var(--white);
-    border-radius: 0.25em;
-    overflow: scroll;
-}
-
-.user-object {
-    width: 100%;
-    width: -webkit-fill-available;
-    width: -moz-available;
-    margin: 1em;
-    display: flex;
-    flex-direction: row;
-    flex-wrap: nowrap;
-    align-content: center;
-    justify-content: space-between;
-    align-items: center;
-}
-
-.user-userid, .user-active, .user-ignore, .user-logbutton {
-    margin: 0.25em 0.5em;
-    text-align: center;
-    width: 5em;
-    overflow: hidden;
-    height: 2em;
-    display: flex;
-    flex-direction: row;
-    flex-wrap: nowrap;
-    align-content: center;
-    justify-content: center;
-    align-items: center;
-}
-
-.user-logbutton {
-    height: 3em;
 }
 
 .user-active-true {
@@ -384,72 +293,10 @@ a {
     border-radius: 0.25em;
     width: min-content;
     padding: 0.15em 0.5em;
-    margin: auto;
     color: var(--black);
     white-space: nowrap;
     margin: 0.5em auto;
     overflow: hidden;
-}
-
-.user-username, .user-friendlyname, .user-email, .user-tautulli-servers {
-    margin: 0.25em 0.5em;
-    text-align: center;
-    width: 15em;
-    overflow: hidden;
-}
-
-.btn_solo {
-    width: 100%;
-    width: -webkit-fill-available;
-    width: -moz-available;
-    height: 100%;
-    height: -webkit-fill-available;
-    height: -moz-available;
-    box-sizing: border-box;
-    overflow: hidden;
-    margin: 0;
-    padding: 0;
-}
-
-.user-details {
-    display: flex;
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-content: center;
-    justify-content: flex-start;
-    align-items: center;
-    width: 100%;
-    width: -webkit-fill-available;
-    width: -moz-available;
-}
-
-.user-headers {
-    width: 100%;
-    width: -webkit-fill-available;
-    width: -moz-available;
-    margin: 1em;
-    display: flex;
-    flex-direction: row;
-    flex-wrap: nowrap;
-    align-content: center;
-    justify-content: flex-start;
-    align-items: center;
-}
-
-.user-header {
-    margin: 0.25em 0.5em;
-    text-align: center;
-    width: 15em;
-    overflow: hidden;
-    text-decoration: underline;
-}
-
-.user-header-short {
-    margin: 0.25em 0.5em;
-    text-align: center;
-    width: 5em;
-    overflow: hidden;
-    text-decoration: underline;
 }
 
 /* The Modal (background) */
@@ -478,7 +325,11 @@ a {
 
 /* The Close Button */
 .close {
-    color: #aaa;
+    background: none;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    color: var(--grey);
     float: right;
     font-size: 28px;
     font-weight: bold;
@@ -486,7 +337,7 @@ a {
 
 .close:hover,
 .close:focus {
-    color: black;
+    color: var(--white);
     text-decoration: none;
     cursor: pointer;
 } 
@@ -526,4 +377,203 @@ a {
 
 .dynamic-disabled, .static-disabled {
     display: none;
+}
+.footer-elements {
+    width: fit-content;
+    height: fit-content;
+    margin: auto;
+    text-align: center;
+    background-color: rgba(var(--charcoal-accent-red), var(--charcoal-accent-green), var(--charcoal-accent-blue), 0.75);
+    padding: 0.5em;
+    color: var(--white);
+    border: var(--yellow) 0.12em solid;
+    border-radius: 0.5em;
+}
+
+/* --- Components shared with wrapped.css (STYLE_GUIDE.md §5) --------------- */
+
+[hidden] {
+    display: none !important;
+}
+
+.btn:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+/* Result button (§5.2): neutral while idle, then green or red. */
+.btn.btn-neutral {
+    background-color: var(--grey);
+}
+
+.btn.btn-success {
+    background-color: var(--green);
+}
+
+.btn.btn-failure {
+    background-color: var(--red);
+}
+
+/* Icon-only button (§5.2): yellow square in table rows. */
+.icon-btn {
+    background-color: var(--yellow);
+    border: none;
+    border-radius: 0.25em;
+    width: 2em;
+    height: 2em;
+    padding: 0.25em;
+    margin: auto;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+}
+
+.icon-btn img {
+    width: 100%;
+    height: 100%;
+}
+
+/* Result next to a form (§7). Hidden while empty. */
+.form-message {
+    display: inline-block;
+    max-width: 25em;
+    margin: 0.5em auto;
+    padding: 0.5em 0.75em;
+    border-radius: 0.25em;
+    background-color: var(--white);
+    color: var(--black);
+    font-size: 1rem;
+    text-align: center;
+}
+
+.form-message:empty {
+    display: none;
+}
+
+.form-message-error {
+    border-left: 0.3em solid var(--red);
+}
+
+.form-message-success {
+    border-left: 0.3em solid var(--green);
+}
+
+/* Loading spinner (§5.11). */
+.spinner {
+    border-radius: 1.5em;
+    background-color: var(--white);
+    padding: 1em;
+    width: 4em;
+    height: 4em;
+}
+
+/* Footer links (§5.12). */
+.footer-link {
+    color: var(--white);
+    font-weight: normal;
+    font-size: 0.75em;
+    text-decoration: none;
+}
+
+.mfa-secret {
+    word-break: break-all;
+}
+
+/* --- Tables (§5.6) -------------------------------------------------------- */
+
+.table-scroll {
+    padding: 0;
+    margin: 1em;
+    border: 1px solid var(--yellow);
+    width: auto;
+    max-height: 15em;
+    overflow: auto;
+}
+
+.table-scroll-tall {
+    max-height: none;
+}
+
+.data-table {
+    width: 100%;
+    border-spacing: 0;
+}
+
+.data-table th, .data-table td {
+    padding: 0.25em;
+    border: 1px solid var(--yellow);
+    background-color: var(--charcoal);
+    color: var(--white);
+}
+
+.data-table th {
+    text-align: center;
+}
+
+.data-table td {
+    text-align: right;
+}
+
+.data-table-centered td {
+    text-align: center;
+}
+
+.data-table input[type="checkbox" i] {
+    margin: auto;
+}
+
+.log-table th:nth-child(1), .log-table th:nth-child(2) {
+    width: 15%;
+}
+
+.log-table th:nth-child(3) {
+    width: 70%;
+}
+
+.cacher-table th:nth-child(1) {
+    width: 25%;
+}
+
+.cacher-table th:nth-child(2) {
+    width: 75%;
+}
+
+.users-table td, .users-table th {
+    padding: 0.5em;
+    white-space: nowrap;
+}
+
+.cache-line-error {
+    color: var(--black);
+    background-color: var(--white) !important;
+    box-shadow: inset 0.3em 0 0 var(--red);
+}
+
+.cache-line-success {
+    color: var(--black);
+    background-color: var(--white) !important;
+    box-shadow: inset 0.3em 0 0 var(--green);
+}
+
+/* --- Reduced motion (§8) -------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        transition-duration: 0s !important;
+        animation-duration: 0s !important;
+    }
+}
+
+/* Menu button for a settings page that still needs to be filled in (§5.2). */
+.btn.btn-needs-setup {
+    border: 0.15em dashed var(--red);
+}
+
+.mfa-qr {
+    display: block;
+    margin: 0 auto;
+    width: 200px;
+    height: 200px;
 }
