@@ -1,6 +1,7 @@
 package routes
 
 import (
+	"crypto/subtle"
 	"errors"
 	"io"
 	"log"
@@ -170,11 +171,18 @@ func ApiCreateAdmin(context *gin.Context) {
 			context.Abort()
 			return
 		}
-		admin_payload.AdminPassword = hash
-
-		// Save new admin config
-		err = files.SaveAdminConfig(admin_payload)
-		if err != nil {
+		// Save new admin config. ClaimAdmin checks again under its lock, so
+		// two parallel requests cannot both claim the server.
+		err = files.ClaimAdmin(models.AdminConfig{
+			AdminUsername: admin_payload.AdminUsername,
+			AdminPassword: hash,
+		})
+		if errors.Is(err, files.ErrAdminAlreadyConfigured) {
+			log.Println("Admin creation failed. Admin already configured.")
+			context.JSON(http.StatusBadRequest, gin.H{"error": "Admin already configured."})
+			context.Abort()
+			return
+		} else if err != nil {
 			log.Println("Admin creation failed. Could not save configuration. Error: " + err.Error())
 			context.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to save new admin."})
 			context.Abort()
@@ -307,7 +315,14 @@ func ApiLogInAdmin(context *gin.Context) {
 			}
 		}
 
-		token, err := modules.CreateToken(adminConfig.AdminUsername, true, "")
+		// The credentials are correct. Upgrade a hash made with the old, low
+		// bcrypt cost while the password is at hand.
+		if config.BasicAuth {
+			_, password, _ = context.Request.BasicAuth()
+		}
+		upgradePasswordHash(adminConfig.AdminPassword, password)
+
+		token, err := modules.CreateAdminToken(adminConfig.AdminUsername, adminConfig.SessionEpoch)
 		if err != nil {
 			log.Println("Failed to create JWT token. Error: " + err.Error())
 			context.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to create JWT token."})
@@ -322,6 +337,32 @@ func ApiLogInAdmin(context *gin.Context) {
 		context.JSON(http.StatusOK, gin.H{"message": "Login cookie created.", "error": false})
 		return
 	}
+}
+
+// upgradePasswordHash replaces the stored admin password hash with one made
+// at the current bcrypt cost, if it was made at a lower one. The hash is only
+// replaced if it has not changed meanwhile. Failure is logged, not fatal: the
+// old hash keeps working.
+func upgradePasswordHash(storedHash string, password string) {
+	if !utilities.PasswordNeedsRehash(storedHash) {
+		return
+	}
+	newHash, err := utilities.HashAndSalt(password)
+	if err != nil {
+		log.Println("Failed to upgrade the admin password hash. Error: " + err.Error())
+		return
+	}
+	err = files.UpdateAdminConfig(func(current *models.AdminConfig) error {
+		if current.AdminPassword == storedHash {
+			current.AdminPassword = newHash
+		}
+		return nil
+	})
+	if err != nil {
+		log.Println("Failed to save the upgraded admin password hash. Error: " + err.Error())
+		return
+	}
+	log.Println("Upgraded the admin password hash to the current bcrypt cost.")
 }
 
 // APi route which trades admin login credentials for an admin JWT session token. Valid for three days.
@@ -464,26 +505,42 @@ func ApiGetShareLink(context *gin.Context) {
 		return
 	}
 
+	// Every failure gets the same answer: telling "expired" apart from
+	// "invalid" before checking the hash would reveal which user IDs have
+	// made a link. Nothing is written here, so an anonymous lookup cannot
+	// overwrite a link the user is saving at the same moment; housekeeping
+	// deletes expired links.
+	invalidLink := func(reason string) {
+		log.Println("Failed to retrieve Wrapperr share link with hash: " + utilities.SanitizeLogValue(link_payload.Hash) + ". " + reason)
+		context.JSON(http.StatusBadRequest, gin.H{"error": "Invalid shared link."})
+		context.Abort()
+	}
+
 	share_link_object, err := files.GetLink(fileName)
 	if err != nil {
-		log.Println("Failed to get link file. Error: " + err.Error())
-		context.JSON(http.StatusInternalServerError, gin.H{"error": "Invalid shared link."})
-		context.Abort()
+		invalidLink("Error: " + err.Error())
 		return
 	}
 
-	currentTime := time.Now()
-	linkTime, err := time.Parse("2006-01-02", share_link_object.Date)
+	if subtle.ConstantTimeCompare([]byte(share_link_object.Hash), []byte(hash)) != 1 {
+		invalidLink("Wrong hash.")
+		return
+	}
+
+	expired, err := files.ShareLinkExpired(share_link_object.Date, time.Now())
 	if err != nil {
-		log.Println("Failed to parse link date. Error: " + err.Error())
-		context.JSON(http.StatusInternalServerError, gin.H{"error": "Invalid shared link."})
+		invalidLink("Failed to parse link date. Error: " + err.Error())
+		return
+	}
+
+	if expired || share_link_object.Expired {
+		log.Println("Share link " + fileName + " has expired.")
+		context.JSON(http.StatusBadRequest, gin.H{"error": "This shared link has expired."})
 		context.Abort()
 		return
 	}
 
-	linkTime = linkTime.Add(7 * 24 * time.Hour)
-
-	if !linkTime.Before(currentTime) && share_link_object.Hash == hash && !share_link_object.Expired {
+	{
 		share_link_object.Message = "Shared link retrieved."
 		share_link_object.Error = false
 		applyShareLinkFunctions(share_link_object, config)
@@ -497,24 +554,6 @@ func ApiGetShareLink(context *gin.Context) {
 		}
 
 		context.JSON(http.StatusCreated, share_link_object)
-		return
-	} else {
-		returnError := errors.New("Invalid shared link.")
-
-		if linkTime.Before(currentTime) {
-
-			share_link_object.Expired = true
-			err = files.SaveLink(share_link_object, config.PlexAuth)
-			if err != nil {
-				log.Println("Failed to save share link. Error: " + err.Error())
-			}
-			returnError = errors.New("This shared link has expired.")
-		}
-
-		log.Println("Failed to retrieve Wrapperr share link with hash: " + utilities.SanitizeLogValue(link_payload.Hash) + ".")
-
-		context.JSON(http.StatusBadRequest, gin.H{"error": returnError.Error()})
-		return
 	}
 }
 
@@ -588,8 +627,10 @@ func ApiLoginPlexAuth(context *gin.Context) {
 }
 
 // ApiLogout removes a session cookie. The body names the session to end:
-// {"session": "admin"} or {"session": "user"}. The JWT itself stays valid
-// until it expires; only the browser forgets it.
+// {"session": "admin"} or {"session": "user"}. Logging out of a valid admin
+// session also ends the admin's sessions on every other device, so a copy of
+// the cookie stops working. A user JWT stays valid until it expires; only
+// the browser forgets it.
 func ApiLogout(context *gin.Context) {
 	var request struct {
 		Session string `json:"session"`
@@ -602,6 +643,15 @@ func ApiLogout(context *gin.Context) {
 	if !ok {
 		context.JSON(http.StatusBadRequest, gin.H{"error": "Unknown session."})
 		return
+	}
+	// Only a valid admin session may end the admin sessions; otherwise anyone
+	// could log the admin out.
+	if kind == middlewares.AdminSession && middlewares.HasValidSession(context, middlewares.AdminSession) {
+		if _, err := files.EndAdminSessions(); err != nil {
+			log.Println("Failed to end admin sessions. Error: " + err.Error())
+		} else {
+			log.Println("Admin logged out. All admin sessions ended." + utilities.GetOriginIPString(context))
+		}
 	}
 	middlewares.ClearSessionCookie(context, kind)
 	context.JSON(http.StatusOK, gin.H{"message": "Logged out.", "error": false})
@@ -671,24 +721,14 @@ func ApiDownloadPoster(context *gin.Context) {
 		return
 	}
 
-	// When Plex-Auth is enabled, require a valid session before triggering a
-	// server-side download to Tautulli (mirrors the statistics endpoint).
-	if config.PlexAuth {
-		adminConfig, err := files.GetAdminConfig()
-		if err != nil {
-			log.Println("Failed to load admin configuration. Error: " + err.Error())
-			context.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to load admin configuration."})
-			return
-		}
-
-		authorizationHeader := middlewares.SessionAuthorization(context, middlewares.UserSession)
-		_, _, err = middlewares.AuthGetPayloadFromAuthorization(authorizationHeader, config, adminConfig)
-		if err != nil {
-			ipString := utilities.GetOriginIPString(context)
-			log.Println("Failed to authorize poster download request. Error: " + err.Error() + ipString)
-			context.JSON(http.StatusUnauthorized, gin.H{"error": "Failed to authorize request."})
-			return
-		}
+	// With Plex Auth, only a signed-in Plex user may make Wrapperr download
+	// from Tautulli, as for the statistics. An admin session is not a user
+	// session.
+	if config.PlexAuth && !middlewares.HasValidSession(context, middlewares.UserSession) {
+		ipString := utilities.GetOriginIPString(context)
+		log.Println("Refused poster download without a Plex user session." + ipString)
+		context.JSON(http.StatusUnauthorized, gin.H{"error": "Failed to authorize request."})
+		return
 	}
 
 	// Validate the thumb path so this endpoint cannot be used to make Wrapperr

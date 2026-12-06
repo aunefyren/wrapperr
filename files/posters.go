@@ -24,6 +24,9 @@ import (
 
 var posters_base_path, _ = filepath.Abs("./config/posters")
 
+// maxPosterBytes is the largest poster image Wrapperr stores.
+const maxPosterBytes = 10 << 20
+
 var (
 	serverHashCache   = make(map[string]string)
 	serverHashCacheMu sync.RWMutex
@@ -161,7 +164,13 @@ func DownloadPoster(tautulliConfig models.TautulliConfig, thumbPath string, rati
 	}
 	tmpPath := tmpFile.Name()
 
-	if _, err = io.Copy(tmpFile, resp.Body); err != nil {
+	// A poster is a few dozen KB. Cap the size so a misbehaving Tautulli
+	// cannot fill the disk with one response.
+	written, err := io.Copy(tmpFile, io.LimitReader(resp.Body, maxPosterBytes+1))
+	if err == nil && written > maxPosterBytes {
+		err = fmt.Errorf("poster is larger than %d bytes", maxPosterBytes)
+	}
+	if err != nil {
 		tmpFile.Close()
 		os.Remove(tmpPath)
 		return "", fmt.Errorf("failed to save poster: %w", err)

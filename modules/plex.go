@@ -2,11 +2,14 @@ package modules
 
 import (
 	"encoding/json"
-	"io/ioutil"
+	"errors"
+	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/aunefyren/wrapperr/models"
 )
@@ -24,6 +27,49 @@ var x_plex_language string = "en"
 // at a local mock of plex.tv.
 const defaultPlexAPIBase = "https://plex.tv"
 const defaultPlexAppAuthURL = "https://app.plex.tv/auth"
+
+// plexClient is used for every call to plex.tv. It has a timeout, so a slow
+// plex.tv cannot hold requests open, and it does not follow redirects: the
+// request carries the user's Plex token, and a 307/308 would send it again to
+// wherever the redirect points.
+var plexClient = &http.Client{
+	Timeout: 30 * time.Second,
+	CheckRedirect: func(req *http.Request, via []*http.Request) error {
+		return http.ErrUseLastResponse
+	},
+}
+
+// maxPlexResponseBytes caps a plex.tv reply. The pin and user replies are a
+// few kilobytes.
+const maxPlexResponseBytes = 1 << 20
+
+// plexDo sends req to plex.tv and decodes the JSON reply into out. A non-2xx
+// status (such as 401 for a revoked token), an oversized body or a body that
+// is not JSON is an error. The body is not included in the error, as it may
+// echo the token.
+func plexDo(req *http.Request, out any) error {
+	res, err := plexClient.Do(req)
+	if err != nil {
+		return err
+	}
+	defer res.Body.Close()
+
+	if res.StatusCode < 200 || res.StatusCode > 299 {
+		return fmt.Errorf("plex.tv replied with status %d", res.StatusCode)
+	}
+
+	body, err := io.ReadAll(io.LimitReader(res.Body, maxPlexResponseBytes+1))
+	if err != nil {
+		return err
+	}
+	if len(body) > maxPlexResponseBytes {
+		return errors.New("plex.tv reply is too large")
+	}
+	if err := json.Unmarshal(body, out); err != nil {
+		return fmt.Errorf("plex.tv reply could not be parsed: %w", err)
+	}
+	return nil
+}
 
 var plexAPIBase = defaultPlexAPIBase
 var plexAppAuthURL = defaultPlexAppAuthURL
@@ -84,16 +130,8 @@ func GetPin(ClientKey string, WrapperrVersion string) (*models.PlexGetPinReply, 
 	req.Header.Add("Accept", content_type)
 	req.Header.Add("Content-Type", "application/x-www-form-urlencoded")
 
-	res, err := http.DefaultClient.Do(req)
-	if err != nil {
-		return nil, err
-	}
-
-	defer res.Body.Close()
-	body, err := ioutil.ReadAll(res.Body)
 	var body_reply models.PlexGetPinReply
-	json.Unmarshal(body, &body_reply)
-	if err != nil {
+	if err := plexDo(req, &body_reply); err != nil {
 		return nil, err
 	}
 
@@ -130,17 +168,8 @@ func GetPlexAuthLogin(ID int, Code string, WrapperrVersion string, ClientKey str
 	req.Header.Add("Accept", content_type)
 	req.Header.Add("Content-Type", "application/x-www-form-urlencoded")
 
-	res, err := http.DefaultClient.Do(req)
-	if err != nil {
-		return nil, err
-	}
-
-	defer res.Body.Close()
-	body, err := ioutil.ReadAll(res.Body)
-
 	var body_reply models.PlexGetPinReply
-	json.Unmarshal(body, &body_reply)
-	if err != nil {
+	if err := plexDo(req, &body_reply); err != nil {
 		return nil, err
 	}
 
@@ -169,18 +198,15 @@ func PlexAuthValidateToken(PlexAuth string, ClientKey string, WrapperrVersion st
 	req.Header.Add("Accept", content_type)
 	req.Header.Add("Content-Type", "application/x-www-form-urlencoded")
 
-	res, err := http.DefaultClient.Do(req)
-	if err != nil {
+	var body_reply models.PlexGetUserReply
+	if err := plexDo(req, &body_reply); err != nil {
 		return nil, err
 	}
 
-	defer res.Body.Close()
-	body, err := ioutil.ReadAll(res.Body)
-
-	var body_reply models.PlexGetUserReply
-	json.Unmarshal(body, &body_reply)
-	if err != nil {
-		return nil, err
+	// Users are keyed by this ID, so a reply without one must not be
+	// treated as a user.
+	if body_reply.ID == 0 {
+		return nil, errors.New("plex.tv reply has no user ID")
 	}
 
 	return &body_reply, nil

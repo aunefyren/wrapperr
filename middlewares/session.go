@@ -168,6 +168,24 @@ func sessionCookieToken(context *gin.Context, kind SessionKind) string {
 	return value
 }
 
+// SameOriginOnly refuses requests that a browser sent from another site. It
+// guards the open routes that set or clear a session or claim the server
+// (login, logout, admin creation). They take no session, so SameSite cookies
+// do not protect them: a form on another site could otherwise log a visitor
+// into the attacker's Plex account, or log them out. API clients, which send
+// neither Sec-Fetch-Site nor Origin, are not affected.
+func SameOriginOnly() gin.HandlerFunc {
+	return func(context *gin.Context) {
+		if !sameOriginRequest(context) {
+			log.Println("Refused a cross-site request to " + utilities.SanitizeLogValue(context.Request.URL.Path) + "." + utilities.GetOriginIPString(context))
+			context.JSON(http.StatusForbidden, gin.H{"error": "Cross-site request refused."})
+			context.Abort()
+			return
+		}
+		context.Next()
+	}
+}
+
 // sameOriginRequest reports whether a request comes from Wrapperr's own pages.
 func sameOriginRequest(context *gin.Context) bool {
 	switch context.GetHeader("Sec-Fetch-Site") {

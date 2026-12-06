@@ -97,7 +97,7 @@ func ApiCreateShareLink(context *gin.Context) {
 		return
 	}
 
-	currentTime := time.Now()
+	currentTime := utilities.Now()
 	hash_value := uuid.New().String()
 
 	// The statistics are built again on the server, so a link only holds what

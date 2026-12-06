@@ -3,18 +3,23 @@ package files
 import (
 	"encoding/json"
 	"errors"
-	"io/ioutil"
 	"log"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/aunefyren/wrapperr/models"
+	"github.com/aunefyren/wrapperr/utilities"
 )
 
 var link_path, _ = filepath.Abs("./config/links")
+
+// linkMutex guards the link files, so a link being read (and marked expired)
+// is never half-written, and housekeeping does not race a save.
+var linkMutex sync.Mutex
 
 // Build the on-disk path for a link file. Link file names are always either a
 // user ID or a UUID, so anything able to express a directory traversal is
@@ -42,6 +47,8 @@ func buildLinkPath(fileName string) (string, error) {
 
 // Save new link object to the correct path
 func SaveLink(link_object *models.WrapperrShareLink, plexAuth bool) error {
+	linkMutex.Lock()
+	defer linkMutex.Unlock()
 
 	// Check if the link folder exists
 	err := CheckLinkDir()
@@ -66,12 +73,7 @@ func SaveLink(link_object *models.WrapperrShareLink, plexAuth bool) error {
 		return err
 	}
 
-	err = ioutil.WriteFile(link_object_path, file, 0644)
-	if err != nil {
-		return err
-	}
-
-	return nil
+	return writeFileAtomic(link_object_path, file)
 }
 
 // Create the directory in which links are stored
@@ -101,7 +103,27 @@ func CheckLinkDir() error {
 	return nil
 }
 
+// shareLinkLifetimeDays is how long a share link works after the day it was
+// created.
+const shareLinkLifetimeDays = 7
+
+// ShareLinkExpired reports whether a link created on date (YYYY-MM-DD, a day
+// in Wrapperr's time zone) has expired at now.
+func ShareLinkExpired(date string, now time.Time) (bool, error) {
+	created, err := time.ParseInLocation("2006-01-02", date, utilities.Location())
+	if err != nil {
+		return false, err
+	}
+	return created.AddDate(0, 0, shareLinkLifetimeDays).Before(now), nil
+}
+
 func DeleteLink(fileName string) error {
+	linkMutex.Lock()
+	defer linkMutex.Unlock()
+	return deleteLinkLocked(fileName)
+}
+
+func deleteLinkLocked(fileName string) error {
 	linkpath, err := buildLinkPath(fileName)
 	if err != nil {
 		log.Println("Failed to create path. Error: " + err.Error())
@@ -117,6 +139,12 @@ func DeleteLink(fileName string) error {
 
 // Read
 func GetLink(fileName string) (*models.WrapperrShareLink, error) {
+	linkMutex.Lock()
+	defer linkMutex.Unlock()
+	return getLinkLocked(fileName)
+}
+
+func getLinkLocked(fileName string) (*models.WrapperrShareLink, error) {
 	// Check if the link folder exists
 	err := CheckLinkDir()
 	if err != nil {
@@ -136,7 +164,7 @@ func GetLink(fileName string) (*models.WrapperrShareLink, error) {
 		return nil, errors.New("Invalid share link.")
 	}
 
-	file, err := ioutil.ReadFile(share_link_path)
+	file, err := os.ReadFile(share_link_path)
 	if err != nil {
 		return nil, err
 	}
@@ -150,6 +178,24 @@ func GetLink(fileName string) (*models.WrapperrShareLink, error) {
 	return &link_object, nil
 }
 
+// deleteLinkIfExpired removes a link if it has expired. The read, the check
+// and the delete happen under one lock: a link saved under the same name in
+// between (a user making a new link) is never deleted by mistake.
+func deleteLinkIfExpired(fileName string, now time.Time) (bool, error) {
+	linkMutex.Lock()
+	defer linkMutex.Unlock()
+
+	linkObject, err := getLinkLocked(fileName)
+	if err != nil {
+		return false, err
+	}
+	expired, err := ShareLinkExpired(linkObject.Date, now)
+	if err != nil || !expired {
+		return false, err
+	}
+	return true, deleteLinkLocked(fileName)
+}
+
 func CleanOldShareableLinks() {
 	// Check if the link folder exists
 	err := CheckLinkDir()
@@ -158,37 +204,22 @@ func CleanOldShareableLinks() {
 		return
 	}
 
-	items, _ := ioutil.ReadDir(link_path)
+	items, _ := os.ReadDir(link_path)
+	now := time.Now()
 
 	for _, item := range items {
-		if item.IsDir() {
+		if item.IsDir() || !strings.HasSuffix(strings.ToLower(item.Name()), ".json") {
 			continue
-		} else {
-			if strings.HasSuffix(strings.ToLower(item.Name()), ".json") {
-				fileNameParts := strings.Split(item.Name(), ".")
-				if len(fileNameParts) != 2 {
-					continue
-				}
-				linkObject, err := GetLink(fileNameParts[0])
-				if err != nil {
-					log.Println("Failed to load " + item.Name() + ". Error: " + err.Error())
-					continue
-				}
-				now := time.Now()
-				linkTime, err := time.Parse("2006-01-02", linkObject.Date)
-				if err != nil {
-					log.Println("Failed to parse " + item.Name() + " datetime. Error: " + err.Error())
-					continue
-				}
-				linkTime = linkTime.Add(7 * 24 * time.Hour)
-				if linkTime.Before(now) {
-					log.Println("Deleting " + item.Name() + ".")
-					err = DeleteLink(fileNameParts[0])
-					if err != nil {
-						log.Println("Failed to delete " + item.Name() + ". Error: " + err.Error())
-					}
-				}
-			}
+		}
+		fileNameParts := strings.Split(item.Name(), ".")
+		if len(fileNameParts) != 2 {
+			continue
+		}
+		deleted, err := deleteLinkIfExpired(fileNameParts[0], now)
+		if err != nil {
+			log.Println("Failed to clean " + item.Name() + ". Error: " + err.Error())
+		} else if deleted {
+			log.Println("Deleted expired share link " + item.Name() + ".")
 		}
 	}
 }

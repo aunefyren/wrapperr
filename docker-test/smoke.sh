@@ -63,6 +63,12 @@ check "session cookie refused on a cross-site request" '.error != null' \
 	"$(curl -sS -X POST "$WR/get/config" -H 'Content-Type: application/json' -H 'Sec-Fetch-Site: cross-site' -b "$ADMIN_JAR" --data '{}')"
 check "session cookie refused from a foreign origin" '.error != null' \
 	"$(curl -sS -X POST "$WR/get/config" -H 'Content-Type: application/json' -H 'Origin: https://evil.test' -b "$ADMIN_JAR" --data '{}')"
+# Login, logout and admin creation refuse cross-site browser requests (login CSRF).
+check "admin login refused from another site" '.error == "Cross-site request refused."' \
+	"$(curl -sS -X POST "$WR/login/admin" -H 'Content-Type: text/plain' -H 'Sec-Fetch-Site: cross-site' \
+		--data '{"admin_username":"admin","admin_password":"Password123"}')"
+check "plex auth login refused from another site" '.error == "Cross-site request refused."' \
+	"$(curl -sS -X POST "$WR/login/plex-auth" -H 'Content-Type: text/plain' -H 'Origin: https://evil.example' --data '{"id":1,"code":"x"}')"
 check "admin session cookie not accepted as a user session" '.error != null' "$(post validate/plex-auth '{}' "$ADMIN")"
 # The JWT signing key and Tautulli API keys never leave the server.
 check "admin config hides secrets" '(.data.private_key // "") == "" and all(.data.tautulli_config[]; .tautulli_apikey == "********")' \
@@ -112,6 +118,20 @@ check "statistics for kari" '.user.name == "kari" and .error != true' "$STATS"
 check "kari has show stats" '.user.user_shows.data.shows_duration[0] != null' "$STATS"
 check "kari has a show buddy" '.user.user_shows.data.show_buddy.error == false' "$STATS"
 check "year stats present" '.year_stats.year_shows.error == false and .year_stats.year_users.error == false' "$STATS"
+
+# Every statistics request syncs users.json and records the visit. Parallel
+# requests used to read each other's half-written file and fail with 500.
+if [ "$PLEX_AUTH" = "true" ]; then STATS_BODY='{}'; else STATS_BODY='{"plex_identity":"kari"}'; fi
+for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
+	case "$USER_AUTH" in
+		jar:*) curl -s -o /dev/null -w '%{http_code}\n' -X POST "$WR/get/statistics" -H 'Content-Type: application/json' -b "${USER_AUTH#jar:}" --data "$STATS_BODY" >"$TMP/parallel.$i" & ;;
+		*) curl -s -o /dev/null -w '%{http_code}\n' -X POST "$WR/get/statistics" -H 'Content-Type: application/json' --data "$STATS_BODY" >"$TMP/parallel.$i" & ;;
+	esac
+done
+wait
+PARALLEL_FAILED=$(cat "$TMP"/parallel.* | grep -vc '^200$')
+[ "$PARALLEL_FAILED" -eq 0 ] && pass "12 parallel statistics requests succeed" \
+	|| fail "12 parallel statistics requests succeed" "$PARALLEL_FAILED failed: $(cat "$TMP"/parallel.* | tr '\n' ' ')"
 
 HASH=$(printf '%s' "$LINK" | jq -r .data)
 check "share link created" '.data | type == "string" and length > 10' "$LINK"

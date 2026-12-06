@@ -349,12 +349,16 @@ function renderMfaActivate(data) {
     html += '<div class="form-group newline">';
     html += '<img src="' + data.qr_code_base64 + '" alt="MFA QR code" style="display:block; margin: 0 auto; width:200px; height:200px;" />';
     html += '</div>';
-    html += '<div class="form-group newline"><p2>Or enter this secret manually:</p2><br><code style="word-break: break-all;">' + data.secret + '</code></div>';
+    html += '<div class="form-group newline"><p2>Or enter this secret manually:</p2><br><code style="word-break: break-all;">' + escapeHtml(data.secret) + '</code></div>';
     // Keep the secret available for the activation request.
     html += '<input type="hidden" id="mfa_secret" value="' + escapeHtml(data.secret) + '" />';
     html += '<div class="form-group newline">';
     html += '<label for="mfa_activate_code">Authenticator code:</label>';
     html += '<input type="text" class="form-control" id="mfa_activate_code" value="" inputmode="numeric" autocomplete="one-time-code" placeholder="123456" />';
+    html += '</div>';
+    html += '<div class="form-group newline">';
+    html += '<label for="mfa_activate_password">Current admin password:</label>';
+    html += '<input type="password" class="form-control" id="mfa_activate_password" value="" autocomplete="current-password" />';
     html += '</div>';
     html += '<div class="form-group newline"><div id="mfa_error" style="color:#ff6b6b;"></div></div>';
     html += '<div class="form-group">';
@@ -367,14 +371,16 @@ function renderMfaActivate(data) {
     section.innerHTML = html;
 }
 
-// mfa_activate confirms the enrollment by sending the secret + code.
+// mfa_activate confirms the enrollment by sending the secret, the code and the
+// admin password.
 function mfa_activate() {
     var btn = document.getElementById("mfa_activate_button");
     if(btn) { btn.disabled = true; btn.style.opacity = '0.5'; }
 
     var form = {
         "secret" : document.getElementById('mfa_secret').value,
-        "admin_mfa_code" : document.getElementById('mfa_activate_code').value
+        "admin_mfa_code" : document.getElementById('mfa_activate_code').value,
+        "admin_password" : document.getElementById('mfa_activate_password').value
     };
 
     var xhttp = new XMLHttpRequest();
@@ -479,8 +485,8 @@ function update_password() {
                 document.getElementById("update_admin_button").disabled = false;
                 document.getElementById("update_admin_button").style.opacity = '1';
             } else {
-                // The new password rotated the signing key, so the session
-                // is no longer valid.
+                // Changing the account ends every admin session, this one
+                // included.
                 end_session("admin", function() { location.reload(); });
             }
 

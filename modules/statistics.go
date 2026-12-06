@@ -12,6 +12,7 @@ import (
 
 	"github.com/aunefyren/wrapperr/files"
 	"github.com/aunefyren/wrapperr/models"
+	"github.com/aunefyren/wrapperr/utilities"
 
 	"github.com/goombaio/namegenerator"
 	"github.com/patrickmn/sortutil"
@@ -29,24 +30,31 @@ func GetWrapperStatistics(user_name string, user_friendlyname string, user_id in
 
 	// Create empty array object for each day in Wrapped period. If cache is enabled, call GetCache() and replace the empty object.
 	wrapperr_data := []models.WrapperrDay{}
+	var cacheSnapshot files.CacheSnapshot
 	if config.UseCache {
-		wrapperr_data, err = files.GetCache()
+		cacheSnapshot, err = files.GetCacheSnapshot()
 		if err != nil {
 			log.Println("Failed to load cache file. Error: " + err.Error())
 			return wrapperrReply, cachingComplete, errors.New("Failed to load cache file.")
 		}
+		wrapperr_data = cacheSnapshot.Days
 	}
 
 	log.Println("Cache stage completed for " + user_name + ".")
 
+	// The time zone for the whole request. The admin page can change it at
+	// any time; taking it once keeps the days of one request consistent.
+	location := utilities.Location()
+
 	// Change wrapped start & end dates if dynamic setting is configured
 	if config.WrappedDynamic {
-		config.WrappedEnd = int(time.Now().Unix())
-		config.WrappedStart = int(time.Now().AddDate(0, 0, -config.WrappedDynamicDays).Unix())
+		now := time.Now().In(location)
+		config.WrappedEnd = int(now.Unix())
+		config.WrappedStart = int(now.AddDate(0, 0, -config.WrappedDynamicDays).Unix())
 	}
 
 	// Download/refresh data-set from Tautulli
-	wrapperr_data, wrapperr_data_complete, err := WrapperrDownloadDays(user_id, wrapperr_data, cacheLimit, config)
+	wrapperr_data, wrapperr_data_complete, err := WrapperrDownloadDays(user_id, wrapperr_data, cacheLimit, config, location)
 	if err != nil {
 		log.Println("Failed to download data for wrapping. Error: " + err.Error())
 		return wrapperrReply, cachingComplete, errors.New("Failed to download data for wrapping.")
@@ -54,12 +62,17 @@ func GetWrapperStatistics(user_name string, user_friendlyname string, user_id in
 
 	log.Println("Tautulli refresh/download stage completed.")
 
-	// If cache is enabled, send the object to SaveCache() for later use.
+	// If cache is enabled, save the data for later use. The save is dropped
+	// when the cache was cleared while this request ran, so data from before
+	// the clear (such as plays of a user ignored since) is not written back.
 	if config.UseCache {
-		err = files.SaveCache(&wrapperr_data)
+		saved, err := files.SaveCacheSnapshot(cacheSnapshot, wrapperr_data)
 		if err != nil {
 			log.Println("Failed to save new cache file for " + user_name + " (" + strconv.Itoa(user_id) + "). Error: " + err.Error())
 			return wrapperrReply, cachingComplete, errors.New("Failed to save new cache file for " + user_name + " (" + strconv.Itoa(user_id) + ").")
+		}
+		if !saved {
+			log.Println("Cache was cleared during the request for " + user_name + " (" + strconv.Itoa(user_id) + "). Not saving its data.")
 		}
 	}
 
@@ -73,11 +86,21 @@ func GetWrapperStatistics(user_name string, user_friendlyname string, user_id in
 	wrapperr_reply.User.ID = user_id
 	wrapperr_reply.User.Name = user_name
 	wrapperr_reply.User.FriendlyName = user_friendlyname
-	wrapperr_reply.Date = time.Now().Format("2006-01-02")
+	wrapperr_reply.Date = time.Now().In(location).Format("2006-01-02")
 	wrapperr_reply.Message = "Statistics retrieved."
 
+	// Leave out users ignored while this request ran. Their plays were
+	// filtered when the days were downloaded, but an admin may have ignored
+	// someone since.
+	ignoredUserIDs, err := UsersGetIgnoredUserIDs()
+	if err != nil {
+		log.Println("Failed to get ignored users. Error: " + err.Error())
+		return wrapperrReply, cachingComplete, errors.New("Failed to get ignored users.")
+	}
+	wrapperr_data = withoutIgnoredUsers(wrapperr_data, ignoredUserIDs)
+
 	// Loop through Wrapperr data and format reply
-	wrapperrReply, err = WrapperrLoopData(user_id, config, wrapperr_data, wrapperr_reply)
+	wrapperrReply, err = WrapperrLoopData(user_id, config, wrapperr_data, wrapperr_reply, location)
 	if err != nil {
 		log.Println("Failed to wrap data. Error: " + err.Error())
 		return wrapperrReply, cachingComplete, errors.New("Failed to wrap data.")
@@ -86,7 +109,33 @@ func GetWrapperStatistics(user_name string, user_friendlyname string, user_id in
 	return wrapperrReply, cachingComplete, err
 }
 
-func WrapperrDownloadDays(ID int, wrapperr_data []models.WrapperrDay, loop_interval int, config models.WrapperrConfig) ([]models.WrapperrDay, bool, error) {
+// withoutIgnoredUsers returns the days without the plays of the given users.
+// The input is not modified: it may be what was just saved as the cache.
+func withoutIgnoredUsers(days []models.WrapperrDay, ignoredUserIDs []int) []models.WrapperrDay {
+	if len(ignoredUserIDs) == 0 {
+		return days
+	}
+	ignored := make(map[int]bool, len(ignoredUserIDs))
+	for _, id := range ignoredUserIDs {
+		ignored[id] = true
+	}
+
+	filtered := make([]models.WrapperrDay, len(days))
+	for i, day := range days {
+		filtered[i] = day
+		filtered[i].Data = make([]models.TautulliEntry, 0, len(day.Data))
+		for _, entry := range day.Data {
+			if !ignored[entry.UserID] {
+				filtered[i].Data = append(filtered[i].Data, entry)
+			}
+		}
+	}
+	return filtered
+}
+
+// WrapperrDownloadDays fetches the days of the wrapped period that are not
+// cached yet. Days are calendar days in location.
+func WrapperrDownloadDays(ID int, wrapperr_data []models.WrapperrDay, loop_interval int, config models.WrapperrConfig, location *time.Location) ([]models.WrapperrDay, bool, error) {
 	// Define variables
 	var complete_date_loop bool = true
 	var use_loop_interval bool = true
@@ -110,7 +159,7 @@ func WrapperrDownloadDays(ID int, wrapperr_data []models.WrapperrDay, loop_inter
 		log.Println("Checking Tautulli server '" + config.TautulliConfig[q].TautulliName + "'.")
 
 		// Define object with end date from wrapped period
-		end_loop_date := time.Unix(int64(config.WrappedEnd), 0)
+		end_loop_date := time.Unix(int64(config.WrappedEnd), 0).In(location)
 
 		// Split the string containing libraries. If the result is zero, set the first object in the array to an empty string
 		libraries := strings.Split(config.TautulliConfig[q].TautulliLibraries, ",")
@@ -119,10 +168,10 @@ func WrapperrDownloadDays(ID int, wrapperr_data []models.WrapperrDay, loop_inter
 		}
 
 		// Create a date time object containing the beginning of the wrapped period. If that date time object is before the end_loop_date variable, keep adding one day, each iteration
-		for loop_time := time.Unix(int64(config.WrappedStart), 0); !loop_time.After(end_loop_date); loop_time = loop_time.AddDate(0, 0, 1) {
+		for loop_time := time.Unix(int64(config.WrappedStart), 0).In(location); !loop_time.After(end_loop_date); loop_time = loop_time.AddDate(0, 0, 1) {
 			// Define string variable with current iteration date and variable with date time containing the current local time
 			current_loop_date := loop_time.Format("2006-01-02")
-			now := time.Now()
+			now := time.Now().In(location)
 
 			// Stop if time has reached current time or end loop date
 			if loop_time.After(now) || loop_time.After(end_loop_date) {
@@ -527,9 +576,9 @@ func CalculateShowBirthDecade(episodes []models.TautulliEntry, referenceYear int
 	}
 }
 
-func WrapperrLoopData(user_id int, config models.WrapperrConfig, wrapperr_data []models.WrapperrDay, wrapperr_reply models.WrapperrStatisticsReply) (models.WrapperrStatisticsReply, error) {
+func WrapperrLoopData(user_id int, config models.WrapperrConfig, wrapperr_data []models.WrapperrDay, wrapperr_reply models.WrapperrStatisticsReply, location *time.Location) (models.WrapperrStatisticsReply, error) {
 
-	end_loop_date := time.Unix(int64(config.WrappedEnd), 0)
+	end_loop_date := time.Unix(int64(config.WrappedEnd), 0).In(location)
 	start_loop_date := time.Unix(int64(config.WrappedStart), 0)
 	top_list_limit := config.WrapperrCustomize.StatsTopListLength
 	referenceYear := end_loop_date.Year()

@@ -7,75 +7,84 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"sync"
 
 	"github.com/aunefyren/wrapperr/models"
 )
 
 var usersPath, _ = filepath.Abs("./config/users.json")
 
-// Saves the given users struct as users.json
-func SaveUsers(users []models.WrapperrUser) (err error) {
-	err = nil
+// usersMutex guards users.json. Every statistics request syncs the users and
+// records a visit, so without it parallel requests read half-written files
+// and overwrite each other's changes, such as an admin ignoring a user.
+var usersMutex sync.Mutex
 
+// Saves the given users struct as users.json, replacing what is there. Use
+// UpdateUsers to change the stored users.
+func SaveUsers(users []models.WrapperrUser) error {
+	usersMutex.Lock()
+	defer usersMutex.Unlock()
+	return writeUsersLocked(users)
+}
+
+// GetUsers returns the stored users, sorted by user ID. users.json is created
+// when it does not exist.
+func GetUsers() ([]models.WrapperrUser, error) {
+	usersMutex.Lock()
+	defer usersMutex.Unlock()
+	return readUsersLocked()
+}
+
+// UpdateUsers reads the stored users, passes them to update and saves what it
+// returns, holding the lock throughout. If update returns an error nothing is
+// saved and the error is returned.
+func UpdateUsers(update func(users []models.WrapperrUser) ([]models.WrapperrUser, error)) error {
+	usersMutex.Lock()
+	defer usersMutex.Unlock()
+
+	users, err := readUsersLocked()
+	if err != nil {
+		return err
+	}
+	users, err = update(users)
+	if err != nil {
+		return err
+	}
+	return writeUsersLocked(users)
+}
+
+func writeUsersLocked(users []models.WrapperrUser) error {
 	file, err := json.MarshalIndent(users, "", "	")
 	if err != nil {
 		return err
 	}
-
-	err = os.WriteFile(usersPath, file, 0644)
-	if err != nil {
-		return err
-	}
-
-	return nil
+	return writeFileAtomic(usersPath, file)
 }
 
-// Creates empty users.json
-func CreateUsersFile() error {
-	var users []models.WrapperrUser
+func readUsersLocked() ([]models.WrapperrUser, error) {
+	users := []models.WrapperrUser{}
 
-	err := SaveUsers(users)
-	if err != nil {
-		return err
-	}
-
-	return nil
-}
-
-// Read the users file and return the file as an object
-func GetUsers() (users []models.WrapperrUser, err error) {
-	users = []models.WrapperrUser{}
-	err = nil
-
-	// Create users.json if it doesn't exist
-	if _, err := os.Stat(usersPath); errors.Is(err, os.ErrNotExist) {
+	file, err := os.ReadFile(usersPath)
+	if errors.Is(err, os.ErrNotExist) {
 		log.Println("Users file does not exist. Creating.")
-
-		err = CreateUsersFile()
-		if err != nil {
+		if err := writeUsersLocked(nil); err != nil {
 			return users, err
 		}
-	}
-
-	// Load users file
-	file, err := os.ReadFile(usersPath)
-	if err != nil {
+		return users, nil
+	} else if err != nil {
 		return users, err
 	}
 
-	// Parse users file
-	err = json.Unmarshal(file, &users)
-	if err != nil {
-		return users, err
+	if err := json.Unmarshal(file, &users); err != nil {
+		return []models.WrapperrUser{}, err
 	}
-	if err != nil {
-		return users, err
+	if users == nil {
+		users = []models.WrapperrUser{}
 	}
 
 	sort.Slice(users, func(i, j int) bool {
 		return users[i].UserID < users[j].UserID
 	})
 
-	// Return users object
 	return users, nil
 }

@@ -31,7 +31,7 @@ func newLimitRouterHolding(t *testing.T, hold chan struct{}, entered *int32) *gi
 func newLimitRouterWithProxies(t *testing.T, hold chan struct{}, entered *int32, proxies []string) *gin.Engine {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
-	adminAuthLimiter = &authLimiter{failures: map[string]*authFailures{}}
+	adminAuthLimiter = newAuthLimiter()
 
 	router := gin.New()
 	if err := router.SetTrustedProxies(proxies); err != nil {
@@ -222,7 +222,7 @@ func TestAdminAuthRateLimitResetAndExpiry(t *testing.T) {
 		t.Fatalf("a successful login did not clear the count: got %d", code)
 	}
 
-	limiter := &authLimiter{failures: map[string]*authFailures{}}
+	limiter := newAuthLimiter()
 	start := time.Now()
 	for i := 0; i < adminAuthMaxFailures; i++ {
 		if !limiter.attempt("192.0.2.6", start) {
@@ -238,7 +238,7 @@ func TestAdminAuthRateLimitResetAndExpiry(t *testing.T) {
 }
 
 func TestAdminAuthRateLimitConcurrent(t *testing.T) {
-	limiter := &authLimiter{failures: map[string]*authFailures{}}
+	limiter := newAuthLimiter()
 	now := time.Now()
 	var allowed int32
 	var wg sync.WaitGroup
@@ -258,20 +258,65 @@ func TestAdminAuthRateLimitConcurrent(t *testing.T) {
 }
 
 func TestAdminAuthRateLimitBounded(t *testing.T) {
-	limiter := &authLimiter{failures: map[string]*authFailures{}}
+	limiter := newAuthLimiter()
 	start := time.Now()
 	for i := 0; i < adminAuthMaxClients; i++ {
-		limiter.attempt("client-"+strconv.Itoa(i), start)
+		limiter.attempt("client-"+strconv.Itoa(i), start.Add(time.Duration(i)*time.Nanosecond))
 	}
-	// A full table of live entries fails closed for new clients.
-	if limiter.attempt("new-client", start) {
-		t.Fatal("a new client was let through untracked while the table was full")
+	// A full table drops its oldest entry instead of refusing new clients,
+	// which let anyone with enough addresses lock the admin out.
+	if !limiter.attempt("new-client", start.Add(time.Second)) {
+		t.Fatal("a new client was refused while the table was full")
 	}
 	if len(limiter.failures) > adminAuthMaxClients {
 		t.Fatalf("limiter holds %d clients, cap is %d", len(limiter.failures), adminAuthMaxClients)
 	}
-	// Once the old entries expire, new clients are tracked again.
-	if !limiter.attempt("late-client", start.Add(adminAuthWindow)) {
-		t.Fatal("expired entries were not pruned")
+	if _, ok := limiter.failures["client-0"]; ok {
+		t.Fatal("the oldest entry was not the one dropped")
+	}
+	if _, ok := limiter.failures["client-1"]; !ok {
+		t.Fatal("a newer entry was dropped")
+	}
+	if len(limiter.order) > 2*len(limiter.failures)+64 {
+		t.Fatalf("queue holds %d items for %d clients", len(limiter.order), len(limiter.failures))
+	}
+}
+
+// Requests that do not fail must not fill the table.
+func TestAdminAuthRateLimitSuccessLeavesNoEntry(t *testing.T) {
+	router := newLimitRouter(t)
+
+	for i := 0; i < 50; i++ {
+		ip := "192.0.2." + strconv.Itoa(i+10)
+		send(router, "/api/login/admin?result=ok", ip, "")
+		send(router, "/api/login/admin?result=challenge", ip, "")
+	}
+	if n := len(adminAuthLimiter.failures); n != 0 {
+		t.Fatalf("limiter holds %d entries after requests that did not fail", n)
+	}
+	if n := len(adminAuthLimiter.order); n > 64 {
+		t.Fatalf("queue holds %d items after requests that did not fail", n)
+	}
+}
+
+// IPv6 clients are counted per /64, so rotating addresses inside one network
+// does not give new attempts.
+func TestAdminAuthRateLimitGroupsIPv6Networks(t *testing.T) {
+	router := newLimitRouter(t)
+
+	for i := 0; i < adminAuthMaxFailures; i++ {
+		ip := "[2001:db8:1:2::" + strconv.FormatInt(int64(i+1), 16) + "]"
+		if code := send(router, "/api/login/admin", ip, ""); code != http.StatusUnauthorized {
+			t.Fatalf("attempt %d: got %d, want 401", i+1, code)
+		}
+	}
+	if code := send(router, "/api/login/admin", "[2001:db8:1:2::ffff]", ""); code != http.StatusTooManyRequests {
+		t.Fatalf("another address in the same /64: got %d, want 429", code)
+	}
+	if code := send(router, "/api/login/admin", "[2001:db8:1:3::1]", ""); code != http.StatusUnauthorized {
+		t.Fatalf("an address in another /64: got %d, want 401", code)
+	}
+	if got := rateLimitKey("192.0.2.1"); got != "192.0.2.1" {
+		t.Fatalf("IPv4 key = %q", got)
 	}
 }

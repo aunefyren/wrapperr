@@ -5,5 +5,3 @@ wrapperr
 .claude/settings.local.json
 docker-test/data/
 docker-test/.env
-*.go text eol=lf
-*.sh text eol=lf

@@ -4,6 +4,10 @@ type AdminConfig struct {
 	AdminUsername  string `json:"admin_username"`
 	AdminPassword  string `json:"admin_password"`
 	AdminMFASecret string `json:"admin_mfa_secret"`
+	// SessionEpoch is written into every admin JWT. Raising it ends every
+	// admin session (password change, MFA change, admin logout) without
+	// touching the signing key, so Plex users stay signed in.
+	SessionEpoch int `json:"admin_session_epoch"`
 }
 
 type AdminConfigUpdateRequest struct {
@@ -31,11 +35,12 @@ type AdminMFAEnrollReply struct {
 	QRCodeBase64 string `json:"qr_code_base64"`
 }
 
-// AdminMFAActivateRequest confirms an enrollment: the code is validated against the
-// supplied secret before the secret is saved.
+// AdminMFAActivateRequest confirms an enrollment: the admin password is checked
+// and the code is validated against the supplied secret before the secret is saved.
 type AdminMFAActivateRequest struct {
-	Secret       string `json:"secret"`
-	AdminMFACode string `json:"admin_mfa_code"`
+	Secret        string `json:"secret"`
+	AdminMFACode  string `json:"admin_mfa_code"`
+	AdminPassword string `json:"admin_password"`
 }
 
 // AdminMFADisableRequest disables MFA after re-authenticating with the admin password.

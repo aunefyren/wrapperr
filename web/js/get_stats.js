@@ -76,6 +76,16 @@ function posterFileKey(thumbPath, ratingKey) {
     return match ? match[1] : String(ratingKey);
 }
 
+// hasPoster reports whether an item carries a poster reference the server can
+// serve: the same allowlists as routes/open.go (validServerHash,
+// validThumbPath). Anything else is answered with 400, so it is not requested
+// and the item's illustration or hide fallback is used straight away.
+function hasPoster(item) {
+    return !!item && !!item.rating_key &&
+        /^[a-f0-9]{16}$/.test(String(item.tautulli_server_hash || "")) &&
+        /^\/library\/metadata\/\d+\/thumb(\/\d+)?$/.test(String(item.thumb || ""));
+}
+
 function posterImgTag(serverHash, ratingKey, thumbPath, opts) {
     opts = opts || {};
     var url = api_url + "get/poster/" + encodeURIComponent(serverHash) + "/" + encodeURIComponent(posterFileKey(thumbPath, ratingKey)) + ".jpg";
@@ -663,7 +673,7 @@ function oldest_movie(array, functions_data) {
             html += '<br>';
 
             // Add poster
-            if(functions_data.enable_posters && array.thumb && array.rating_key && array.tautulli_server_hash) {
+            if(functions_data.enable_posters && hasPoster(array)) {
                 html += posterImgTag(array.tautulli_server_hash, array.rating_key, array.thumb, {
                     className: "special-poster", alt: "Movie Poster",
                     style: "margin: 1em auto; display: block;", fallback: "assets/img/old-man.svg"
@@ -749,7 +759,7 @@ function paused_movie(array, single, functions_data) {
                     html += "<br>";
 
                     // Add poster
-                    if(functions_data.enable_posters && array.thumb && array.rating_key && array.tautulli_server_hash) {
+                    if(functions_data.enable_posters && hasPoster(array)) {
                         html += posterImgTag(array.tautulli_server_hash, array.rating_key, array.thumb, {
                             className: "special-poster", alt: "Movie Poster",
                             style: "margin: 1em auto; display: block;", fallback: "hide"
@@ -765,7 +775,7 @@ function paused_movie(array, single, functions_data) {
                     html += "<br>";
 
                     // Add poster
-                    if(functions_data.enable_posters && array.thumb && array.rating_key && array.tautulli_server_hash) {
+                    if(functions_data.enable_posters && hasPoster(array)) {
                         html += posterImgTag(array.tautulli_server_hash, array.rating_key, array.thumb, {
                             className: "special-poster", alt: "Movie Poster",
                             style: "margin: 1em auto; display: block;", fallback: "hide"
@@ -799,7 +809,7 @@ function load_showbuddy(buddy_object, top_show, functions_data) {
                     html += '<br>';
 
                     // Add show poster if available
-                    if(functions_data.enable_posters && top_show.thumb && top_show.rating_key && top_show.tautulli_server_hash) {
+                    if(functions_data.enable_posters && hasPoster(top_show)) {
                         html += posterImgTag(top_show.tautulli_server_hash, top_show.rating_key, top_show.thumb, {
                             className: "special-poster", alt: "Show Poster",
                             style: "margin: 1em auto; display: block;", fallback: "assets/img/quest.svg"
@@ -815,7 +825,7 @@ function load_showbuddy(buddy_object, top_show, functions_data) {
                     html += '<br>';
 
                     // Add show poster if available
-                    if(functions_data.enable_posters && top_show.thumb && top_show.rating_key && top_show.tautulli_server_hash) {
+                    if(functions_data.enable_posters && hasPoster(top_show)) {
                         html += posterImgTag(top_show.tautulli_server_hash, top_show.rating_key, top_show.thumb, {
                             className: "special-poster", alt: "Show Poster",
                             style: "margin: 1em auto; display: block;", fallback: "assets/img/social-event.svg"
@@ -844,7 +854,7 @@ function load_longest_episode(array, functions_data) {
 			html += '<br><br>';
 
             // Add show poster if available
-            if(functions_data.enable_posters && array.thumb && array.rating_key && array.tautulli_server_hash) {
+            if(functions_data.enable_posters && hasPoster(array)) {
                 html += posterImgTag(array.tautulli_server_hash, array.rating_key, array.thumb, {
                     className: "special-poster", alt: "Show Poster",
                     style: "margin: 1em auto; display: block;", fallback: "hide"
@@ -1119,7 +1129,7 @@ function top_list(array, title, music, show, year, div_id) {
                         html += "</div>";
 
                         // Add poster thumbnail if enabled (skip music - posters are not downloaded for music)
-                        if(!music && functions.enable_posters && array[i].thumb && array[i].rating_key && array[i].tautulli_server_hash) {
+                        if(!music && functions.enable_posters && hasPoster(array[i])) {
                             html += "<div class='poster-thumbnail'>";
                                 html += posterImgTag(array[i].tautulli_server_hash, array[i].rating_key, array[i].thumb, {
                                     alt: "Poster", fallback: "hide-parent"

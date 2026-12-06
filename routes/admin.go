@@ -3,6 +3,7 @@ package routes
 import (
 	"bytes"
 	"encoding/base64"
+	"errors"
 	"image/png"
 	"log"
 	"net/http"
@@ -55,16 +56,6 @@ func ApiGetConfig(context *gin.Context) {
 
 // API route used to update the Wrapperr configuration file.
 func ApiSetConfig(context *gin.Context) {
-	config, err := files.GetConfig()
-	if err != nil {
-		log.Println("Failed to load Wrapperr configuration. Error: " + err.Error())
-		context.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to load Wrapperr configuration."})
-		context.Abort()
-		return
-	}
-
-	originalRoot := config.WrapperrRoot
-
 	// Read payload from Post input
 	var config_payload models.SetWrapperrConfig
 	if err := context.ShouldBindJSON(&config_payload); err != nil {
@@ -82,83 +73,85 @@ func ApiSetConfig(context *gin.Context) {
 		return
 	}
 
-	if config_payload.DataType == "tautulli_config" {
-		// The admin UI receives masked API keys; put the stored keys back.
-		for i := range config_payload.TautulliConfig {
-			apiKey, err := resolveTautulliApiKey(config_payload.TautulliConfig[i], config.TautulliConfig)
-			if err != nil {
-				log.Println("Cannot set new config. Tautulli server " + strconv.Itoa(i) + ": " + err.Error() + ".")
-				context.JSON(http.StatusBadRequest, gin.H{"error": "Re-enter the API key for Tautulli server '" + config_payload.TautulliConfig[i].TautulliName + "': " + err.Error() + "."})
-				context.Abort()
-				return
-			}
-			config_payload.TautulliConfig[i].TautulliApiKey = apiKey
-		}
-
-		config.TautulliConfig = config_payload.TautulliConfig
-
-		err = files.SaveConfig(config)
-		if err != nil {
-			log.Println("Failed to save new Wrapperr configuration. Error: " + err.Error())
-			context.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to save new Wrapperr configuration."})
-			context.Abort()
-			return
-		}
-	} else if config_payload.DataType == "wrapperr_customize" {
-		config.WrapperrCustomize = config_payload.WrapperrCustomize
-
-		err = files.SaveConfig(config)
-		if err != nil {
-			log.Println("Failed to save new Wrapperr configuration. Error: " + err.Error())
-			context.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to save new Wrapperr configuration."})
-			context.Abort()
-			return
-		}
-	} else if config_payload.DataType == "wrapperr_data" {
+	var new_time *time.Location
+	if config_payload.DataType == "wrapperr_data" {
 		if _, err := utilities.ParseTrustedProxies(config_payload.WrapperrData.TrustedProxies); err != nil {
 			context.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 			context.Abort()
 			return
 		}
 
-		new_time, err := time.LoadLocation(config_payload.WrapperrData.Timezone)
+		location, err := time.LoadLocation(config_payload.WrapperrData.Timezone)
 		if err != nil {
 			log.Println("Failed to set the new time zone. Error: " + err.Error())
 			context.JSON(http.StatusBadRequest, gin.H{"error": "Given time zone is invalid."})
 			context.Abort()
 			return
 		}
+		new_time = location
+	}
 
-		config.UseCache = config_payload.WrapperrData.UseCache
-		config.UseLogs = config_payload.WrapperrData.UseLogs
-		config.PlexAuth = config_payload.WrapperrData.PlexAuth
-		config.BasicAuth = config_payload.WrapperrData.BasicAuth
-		config.WrapperrRoot = config_payload.WrapperrData.WrapperrRoot
-		config.CreateShareLinks = config_payload.WrapperrData.CreateShareLinks
-		config.Timezone = config_payload.WrapperrData.Timezone
-		config.ApplicationName = config_payload.WrapperrData.ApplicationName
-		config.ApplicationURL = config_payload.WrapperrData.ApplicationURL
-		config.WrappedEnd = config_payload.WrapperrData.WrappedEnd
-		config.WrappedStart = config_payload.WrapperrData.WrappedStart
-		config.WrappedDynamic = config_payload.WrapperrData.WrappedDynamic
-		config.WrappedDynamicDays = config_payload.WrapperrData.WrappedDynamicDays
-		config.WinterTheme = config_payload.WrapperrData.WinterTheme
-		config.TrustedProxies = config_payload.WrapperrData.TrustedProxies
+	// The change is applied inside UpdateConfig, to the config as it is at
+	// that moment, so it cannot undo a change saved meanwhile (a rotated
+	// private key in particular). Errors meant for the client are set here.
+	var originalRoot string
+	clientError := ""
+	config, err := files.UpdateConfig(func(config *models.WrapperrConfig) error {
+		originalRoot = config.WrapperrRoot
 
-		err = files.SaveConfig(config)
-		if err != nil {
-			log.Println("Failed to save new Wrapperr configuration. Error: " + err.Error())
-			context.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to save new Wrapperr configuration."})
-			context.Abort()
-			return
+		switch config_payload.DataType {
+		case "tautulli_config":
+			// The admin UI receives masked API keys; put the stored keys back.
+			for i := range config_payload.TautulliConfig {
+				apiKey, err := resolveTautulliApiKey(config_payload.TautulliConfig[i], config.TautulliConfig)
+				if err != nil {
+					log.Println("Cannot set new config. Tautulli server " + strconv.Itoa(i) + ": " + err.Error() + ".")
+					clientError = "Re-enter the API key for Tautulli server '" + config_payload.TautulliConfig[i].TautulliName + "': " + err.Error() + "."
+					return err
+				}
+				config_payload.TautulliConfig[i].TautulliApiKey = apiKey
+			}
+			config.TautulliConfig = config_payload.TautulliConfig
+		case "wrapperr_customize":
+			config.WrapperrCustomize = config_payload.WrapperrCustomize
+		case "wrapperr_data":
+			config.UseCache = config_payload.WrapperrData.UseCache
+			config.UseLogs = config_payload.WrapperrData.UseLogs
+			config.PlexAuth = config_payload.WrapperrData.PlexAuth
+			config.BasicAuth = config_payload.WrapperrData.BasicAuth
+			config.WrapperrRoot = config_payload.WrapperrData.WrapperrRoot
+			config.CreateShareLinks = config_payload.WrapperrData.CreateShareLinks
+			config.Timezone = config_payload.WrapperrData.Timezone
+			config.ApplicationName = config_payload.WrapperrData.ApplicationName
+			config.ApplicationURL = config_payload.WrapperrData.ApplicationURL
+			config.WrappedEnd = config_payload.WrapperrData.WrappedEnd
+			config.WrappedStart = config_payload.WrapperrData.WrappedStart
+			config.WrappedDynamic = config_payload.WrapperrData.WrappedDynamic
+			config.WrappedDynamicDays = config_payload.WrapperrData.WrappedDynamicDays
+			config.WinterTheme = config_payload.WrapperrData.WinterTheme
+			config.TrustedProxies = config_payload.WrapperrData.TrustedProxies
+		default:
+			log.Println("Cannot set new config. Invalid data type received. Type: " + utilities.SanitizeLogValue(config_payload.DataType))
+			clientError = "Failed to save new Wrapperr configuration."
+			return errors.New("invalid data type")
 		}
-
-		time.Local = new_time
-	} else {
-		log.Println("Cannot set new config. Invalid data type received. Type: " + config_payload.DataType)
-		context.JSON(http.StatusBadRequest, gin.H{"error": "Failed to save new Wrapperr configuration."})
+		return nil
+	})
+	if clientError != "" {
+		context.JSON(http.StatusBadRequest, gin.H{"error": clientError})
 		context.Abort()
 		return
+	} else if err != nil {
+		log.Println("Failed to save new Wrapperr configuration. Error: " + err.Error())
+		context.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to save new Wrapperr configuration."})
+		context.Abort()
+		return
+	}
+
+	// Applies to the next requests. time.Local is not changed: assigning it
+	// while other requests read the clock is a data race.
+	if new_time != nil {
+		utilities.SetLocation(new_time)
 	}
 
 	if config_payload.ClearCache {
@@ -179,7 +172,7 @@ func ApiSetConfig(context *gin.Context) {
 		}
 	}
 
-	log.Println("New Wrapperr configuration saved for type: " + config_payload.DataType + ".")
+	log.Println("New Wrapperr configuration saved for type: " + utilities.SanitizeLogValue(config_payload.DataType) + ".")
 	context.JSON(http.StatusOK, gin.H{"message": "Saved new Wrapperr config."})
 
 	if config.WrapperrRoot != originalRoot {
@@ -245,10 +238,14 @@ func ApiUpdateAdmin(context *gin.Context) {
 		return
 	}
 
-	adminConfig.AdminPassword = hash
-
-	// Save new admin config
-	err = files.SaveAdminConfig(adminConfig)
+	// Save the new username and password.
+	err = files.UpdateAdminConfig(func(current *models.AdminConfig) error {
+		current.AdminUsername = admin_payload.AdminUsername
+		current.AdminPassword = hash
+		// End every admin session. Plex users stay signed in.
+		current.SessionEpoch++
+		return nil
+	})
 	if err != nil {
 		log.Println("Failed to update admin. Error: " + err.Error())
 		context.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to update admin."})
@@ -256,19 +253,10 @@ func ApiUpdateAdmin(context *gin.Context) {
 		return
 	}
 
-	// Update the private key to delete old logins
-	_, err = files.UpdatePrivateKey()
-	if err != nil {
-		log.Println("Failed to update private key. Error: " + err.Error())
-		log.Println("Admin account updated, but failed to rotate private key. Old logins still function.")
-		context.JSON(http.StatusInternalServerError, gin.H{"error": "Admin account updated, but failed to rotate private key. Old logins still function."})
-		context.Abort()
-		return
-	}
+	ipString := utilities.GetOriginIPString(context)
+	log.Println("Admin account updated. All admin sessions ended." + ipString)
 
-	log.Println("New admin account created. Server is now claimed.")
-
-	context.JSON(http.StatusOK, gin.H{"message": "Admin created."})
+	context.JSON(http.StatusOK, gin.H{"message": "Admin account updated."})
 	return
 }
 
@@ -623,23 +611,21 @@ func ApiIgnoreUser(context *gin.Context) {
 		return
 	}
 
-	user, err := modules.UsersGetUser(userIDInt)
-	if err != nil {
-		log.Println("Failed to get user. Error: " + err.Error())
-		context.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to get user."})
+	err = modules.UsersSetIgnore(userIDInt, ignorePayload.Ignore)
+	if errors.Is(err, modules.ErrUserNotFound) {
+		context.JSON(http.StatusNotFound, gin.H{"error": "User not found."})
 		context.Abort()
 		return
-	}
-
-	user.Ignore = ignorePayload.Ignore
-
-	err = modules.UsersUpdateUser(user.UserID, user.FriendlyName, user.User, user.Email, user.Active, user.TautulliServers, user.Ignore)
-	if err != nil {
+	} else if err != nil {
 		log.Println("Failed to update user. Error: " + err.Error())
 		context.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to update user."})
 		context.Abort()
 		return
 	}
+
+	// Statistics requests still running loaded the cache before this, and
+	// their saves are dropped (see files.ClearCache), so the ignored user's
+	// plays are not written back.
 
 	err = files.ClearCache()
 	if err != nil {
@@ -737,18 +723,6 @@ func ApiEnrollMFA(context *gin.Context) {
 // ApiActivateMFA validates a code against the supplied secret and, on success,
 // persists the secret to enable MFA.
 func ApiActivateMFA(context *gin.Context) {
-	_, mfaActive, err := files.GetAdminState()
-	if err != nil {
-		log.Println("Failed to load admin state. Error: " + err.Error())
-		context.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to load admin state."})
-		return
-	}
-
-	if mfaActive {
-		context.JSON(http.StatusBadRequest, gin.H{"error": "MFA is already enabled."})
-		return
-	}
-
 	var request models.AdminMFAActivateRequest
 	if err := context.ShouldBindJSON(&request); err != nil {
 		log.Println("Failed to parse request. Error: " + err.Error())
@@ -761,11 +735,6 @@ func ApiActivateMFA(context *gin.Context) {
 		return
 	}
 
-	if !totp.Validate(request.AdminMFACode, request.Secret) {
-		context.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid MFA code. Please try again."})
-		return
-	}
-
 	adminConfig, err := files.GetAdminConfig()
 	if err != nil {
 		log.Println("Failed to load Wrapperr admin configuration. Error: " + err.Error())
@@ -773,15 +742,45 @@ func ApiActivateMFA(context *gin.Context) {
 		return
 	}
 
-	adminConfig.AdminMFASecret = request.Secret
-	if err := files.SaveAdminConfig(adminConfig); err != nil {
+	// Re-authenticate with the admin password, as for disabling MFA. Without
+	// it, a stolen session could enable MFA with its own secret and lock the
+	// admin out.
+	if !utilities.ComparePasswords(adminConfig.AdminPassword, request.AdminPassword) {
+		ipString := utilities.GetOriginIPString(context)
+		log.Println("MFA activation failed. Incorrect password." + ipString)
+		context.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid credentials."})
+		return
+	}
+
+	if !totp.Validate(request.AdminMFACode, request.Secret) {
+		context.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid MFA code. Please try again."})
+		return
+	}
+
+	errMFAActive := errors.New("MFA is already enabled.")
+	epoch := 0
+	err = files.UpdateAdminConfig(func(current *models.AdminConfig) error {
+		if current.AdminMFASecret != "" {
+			return errMFAActive
+		}
+		current.AdminMFASecret = request.Secret
+		current.SessionEpoch++
+		epoch = current.SessionEpoch
+		return nil
+	})
+	if errors.Is(err, errMFAActive) {
+		context.JSON(http.StatusBadRequest, gin.H{"error": "MFA is already enabled."})
+		return
+	} else if err != nil {
 		log.Println("Failed to save admin configuration. Error: " + err.Error())
 		context.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to save admin configuration."})
 		return
 	}
 
+	keepAdminSignedIn(context, epoch)
+
 	ipString := utilities.GetOriginIPString(context)
-	log.Println("Admin MFA enabled." + ipString)
+	log.Println("Admin MFA enabled. Other admin sessions ended." + ipString)
 	context.JSON(http.StatusOK, gin.H{"message": "MFA enabled.", "error": false})
 }
 
@@ -810,14 +809,39 @@ func ApiDisableMFA(context *gin.Context) {
 		return
 	}
 
-	adminConfig.AdminMFASecret = ""
-	if err := files.SaveAdminConfig(adminConfig); err != nil {
+	epoch := 0
+	err = files.UpdateAdminConfig(func(current *models.AdminConfig) error {
+		current.AdminMFASecret = ""
+		current.SessionEpoch++
+		epoch = current.SessionEpoch
+		return nil
+	})
+	if err != nil {
 		log.Println("Failed to save admin configuration. Error: " + err.Error())
 		context.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to save admin configuration."})
 		return
 	}
 
+	keepAdminSignedIn(context, epoch)
+
 	ipString := utilities.GetOriginIPString(context)
-	log.Println("Admin MFA disabled." + ipString)
+	log.Println("Admin MFA disabled. Other admin sessions ended." + ipString)
 	context.JSON(http.StatusOK, gin.H{"message": "MFA disabled.", "error": false})
+}
+
+// keepAdminSignedIn gives the admin who just changed MFA a session under the
+// new epoch, so only their other sessions end. API clients using a Bearer
+// token have to log in again.
+func keepAdminSignedIn(context *gin.Context, epoch int) {
+	adminConfig, err := files.GetAdminConfig()
+	if err != nil {
+		log.Println("Failed to load admin configuration for a new session. Error: " + err.Error())
+		return
+	}
+	token, err := modules.CreateAdminToken(adminConfig.AdminUsername, epoch)
+	if err != nil {
+		log.Println("Failed to create a new admin session. Error: " + err.Error())
+		return
+	}
+	middlewares.SetSessionCookie(context, middlewares.AdminSession, token)
 }

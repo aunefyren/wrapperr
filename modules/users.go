@@ -3,55 +3,62 @@ package modules
 import (
 	"errors"
 	"log"
+	"strconv"
 
 	"github.com/aunefyren/wrapperr/files"
 	"github.com/aunefyren/wrapperr/models"
 )
 
-func UsersSaveUserEntry(newUser models.WrapperrUser) (err error) {
-	err = nil
+// maxUserVisits is how many visits (time and IP address) are kept per user.
+// Every statistics request adds one, and in search mode anyone can make that
+// request for any user, so without a cap users.json grew without bound and
+// kept IP addresses forever.
+const maxUserVisits = 100
 
-	users, err := files.GetUsers()
-	if err != nil {
-		log.Println("Failed to get users. Error: " + err.Error())
-		return errors.New("Failed to get users.")
-	}
-
-	var userFound = false
-	var userIndex = 0
-	for index, user := range users {
-		if user.UserID == newUser.UserID || user.User == newUser.User {
-			userFound = true
-			userIndex = index
+// UsersSaveUserEntry adds a user, or appends the given visits to the stored
+// user with the same ID or user name. Only the latest maxUserVisits visits
+// are kept.
+func UsersSaveUserEntry(newUser models.WrapperrUser) error {
+	err := files.UpdateUsers(func(users []models.WrapperrUser) ([]models.WrapperrUser, error) {
+		userIndex := -1
+		for index, user := range users {
+			if user.UserID == newUser.UserID || user.User == newUser.User {
+				userIndex = index
+			}
 		}
-	}
 
-	if userFound {
-		users[userIndex].Wrappings = append(users[userIndex].Wrappings, newUser.Wrappings...)
-	} else {
-		users = append(users, newUser)
-	}
-
-	err = files.SaveUsers(users)
+		if userIndex >= 0 {
+			users[userIndex].Wrappings = latestVisits(append(users[userIndex].Wrappings, newUser.Wrappings...))
+		} else {
+			newUser.Wrappings = latestVisits(newUser.Wrappings)
+			users = append(users, newUser)
+		}
+		return users, nil
+	})
 	if err != nil {
 		log.Println("Failed to save new users. Error: " + err.Error())
 		return errors.New("Failed to save new users.")
 	}
+	return nil
+}
 
-	return
+// latestVisits returns the last maxUserVisits visits. Visits are appended in
+// order, so those are the most recent.
+func latestVisits(visits []models.WrapperrHistoryEntry) []models.WrapperrHistoryEntry {
+	if len(visits) <= maxUserVisits {
+		return visits
+	}
+	return append([]models.WrapperrHistoryEntry(nil), visits[len(visits)-maxUserVisits:]...)
 }
 
 // ErrUserNotFound is returned by UsersGetUser when no user has the given ID.
 var ErrUserNotFound = errors.New("User not found.")
 
 func UsersGetUser(userID int) (user models.WrapperrUser, err error) {
-	err = nil
-	user = models.WrapperrUser{}
-
 	users, err := files.GetUsers()
 	if err != nil {
 		log.Println("Failed to get users. Error: " + err.Error())
-		return user, errors.New("Failed to get users.")
+		return models.WrapperrUser{}, errors.New("Failed to get users.")
 	}
 
 	for _, foundUser := range users {
@@ -60,49 +67,23 @@ func UsersGetUser(userID int) (user models.WrapperrUser, err error) {
 		}
 	}
 
-	return user, ErrUserNotFound
+	return models.WrapperrUser{}, ErrUserNotFound
 }
 
-func UsersUpdateUser(userID int, FriendlyName string, userName string, Email string, Active bool, TautulliServers []string, Ignore bool) (err error) {
-	err = nil
-
-	users, err := files.GetUsers()
-	if err != nil {
-		log.Println("Failed to get users. Error: " + err.Error())
-		return errors.New("Failed to get users.")
-	}
-
-	userFound := false
-	userIndex := 0
-	for index, foundUser := range users {
-		if foundUser.UserID == userID {
-			userFound = true
-			userIndex = index
+// UsersSetIgnore sets whether a user's plays are left out of the statistics.
+func UsersSetIgnore(userID int, ignore bool) error {
+	return files.UpdateUsers(func(users []models.WrapperrUser) ([]models.WrapperrUser, error) {
+		for index := range users {
+			if users[index].UserID == userID {
+				users[index].Ignore = ignore
+				return users, nil
+			}
 		}
-	}
-
-	if !userFound {
-		return errors.New("Failed to find user based on ID.")
-	}
-
-	users[userIndex].Active = Active
-	users[userIndex].Email = Email
-	users[userIndex].FriendlyName = FriendlyName
-	users[userIndex].User = userName
-	users[userIndex].TautulliServers = TautulliServers
-	users[userIndex].Ignore = Ignore
-
-	err = files.SaveUsers(users)
-	if err != nil {
-		log.Println("Failed to save users. Error: " + err.Error())
-		return errors.New("Failed to save users.")
-	}
-
-	return
+		return nil, ErrUserNotFound
+	})
 }
 
 func UsersGetIgnoredUserIDs() (users []int, err error) {
-	err = nil
 	users = []int{}
 
 	foundUsers, err := files.GetUsers()
@@ -117,5 +98,65 @@ func UsersGetIgnoredUserIDs() (users []int, err error) {
 		}
 	}
 
-	return users, err
+	return users, nil
+}
+
+// mergeTautulliUsers updates the stored users with the users Tautulli reports
+// (one entry per user and server). Name, e-mail, active state and servers come
+// from Tautulli. Wrapperr's own data, the ignore flag and the visit history,
+// is kept from the stored user, so a sync never undoes an admin's change.
+// Users Tautulli no longer reports are left as they are.
+func mergeTautulliUsers(stored []models.WrapperrUser, tautulliUsers []models.TautulliUserGroup) ([]models.WrapperrUser, error) {
+	// Collapse the per-server entries into one user each.
+	reported := []models.WrapperrUser{}
+	reportedIndex := map[int]int{}
+	for _, group := range tautulliUsers {
+		var active bool
+		switch group.TautulliUser.IsActive {
+		case 1:
+			active = true
+		case 0:
+			active = false
+		default:
+			return nil, errors.New("Tautulli reported is_active " + strconv.Itoa(group.TautulliUser.IsActive) + " for user ID " + strconv.Itoa(group.TautulliUser.UserID) + ", expected 0 or 1.")
+		}
+
+		if index, found := reportedIndex[group.TautulliUser.UserID]; found {
+			// Active on any server means active.
+			reported[index].Active = reported[index].Active || active
+			reported[index].TautulliServers = append(reported[index].TautulliServers, group.TautulliServer)
+			continue
+		}
+
+		reportedIndex[group.TautulliUser.UserID] = len(reported)
+		reported = append(reported, models.WrapperrUser{
+			FriendlyName:    group.TautulliUser.FriendlyName,
+			User:            group.TautulliUser.Username,
+			UserID:          group.TautulliUser.UserID,
+			Email:           group.TautulliUser.Email,
+			TautulliServers: []string{group.TautulliServer},
+			Active:          active,
+			Wrappings:       []models.WrapperrHistoryEntry{},
+		})
+	}
+
+	storedIndex := map[int]int{}
+	for index, user := range stored {
+		storedIndex[user.UserID] = index
+	}
+
+	for _, user := range reported {
+		index, found := storedIndex[user.UserID]
+		if !found {
+			stored = append(stored, user)
+			continue
+		}
+		stored[index].FriendlyName = user.FriendlyName
+		stored[index].User = user.User
+		stored[index].Email = user.Email
+		stored[index].Active = user.Active
+		stored[index].TautulliServers = user.TautulliServers
+	}
+
+	return stored, nil
 }

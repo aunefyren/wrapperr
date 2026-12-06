@@ -29,15 +29,19 @@ func main() {
 	utilities.PrintASCII()
 	gin.SetMode(gin.ReleaseMode)
 
-	// Create and define file for logging
-	logFile, err := os.OpenFile("config/wrapperr.log", os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0666)
+	// Create and define file for logging. The log holds client IPs and user
+	// names, so only the owner may read it.
+	logFile, err := os.OpenFile("config/wrapperr.log", os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0600)
 	if err != nil {
 		fmt.Println("Failed to load log file. Error: " + err.Error())
 		os.Exit(1)
 	}
 
-	// Set log file as log destination
-	log.SetOutput(logFile)
+	// Set log file as log destination. Timestamps are written by
+	// utilities.NewTimestampWriter, in the configured time zone, which the
+	// admin page can change while Wrapperr runs.
+	log.SetFlags(0)
+	log.SetOutput(utilities.NewTimestampWriter(logFile))
 	fmt.Println("Log file set.")
 
 	// Load config file
@@ -64,7 +68,7 @@ func main() {
 	os.Stderr = w
 
 	// writes with log.Print should also write to mw
-	log.SetOutput(mw)
+	log.SetOutput(utilities.NewTimestampWriter(mw))
 
 	// Set time zone from config if it is not empty
 	if config.Timezone != "" {
@@ -83,7 +87,12 @@ func main() {
 			}
 
 		} else {
+			// Wrapperr's own dates use utilities.Location(), which the admin
+			// page can change later. time.Local is set too, for everything
+			// else (such as gin's request log), but only here: no other
+			// goroutine runs yet, and assigning it later would be a data race.
 			time.Local = loc
+			utilities.SetLocation(loc)
 			log.Println("Timezone set to " + config.Timezone + ".")
 		}
 	}
@@ -168,9 +177,14 @@ func initRouter(config models.WrapperrConfig) *gin.Engine {
 	// API endpoint
 	api := router.Group(root + "/api")
 	{
-		// Failed admin logins are limited per client. The login is the only
-		// route that checks a password; the rest take the session cookie.
+		// Failed password checks are limited per client: the admin login, and
+		// the admin routes that ask for the password again (so a stolen
+		// session cannot be used to guess it).
 		limit := middlewares.AdminAuthRateLimit()
+
+		// The open routes that log in, log out or claim the server take no
+		// session, so they refuse cross-site browser requests themselves.
+		sameOrigin := middlewares.SameOriginOnly()
 
 		// Requires no auth token
 		open := api.Group("")
@@ -183,14 +197,14 @@ func initRouter(config models.WrapperrConfig) *gin.Engine {
 
 			// usage pages
 			open.POST("/get/share-link", routes.ApiGetShareLink)
-			open.POST("/login/plex-auth", routes.ApiLoginPlexAuth)
-			open.POST("/logout", routes.ApiLogout)
+			open.POST("/login/plex-auth", sameOrigin, routes.ApiLoginPlexAuth)
+			open.POST("/logout", sameOrigin, routes.ApiLogout)
 			open.GET("/get/poster/:serverHash/:filename", routes.ApiGetPoster)
 			open.POST("/download/poster", routes.ApiDownloadPoster)
 
 			// admin pages
-			open.POST("/login/admin", limit, routes.ApiLogInAdmin)
-			open.POST("/create/admin", routes.ApiCreateAdmin)
+			open.POST("/login/admin", sameOrigin, limit, routes.ApiLogInAdmin)
+			open.POST("/create/admin", sameOrigin, routes.ApiCreateAdmin)
 		}
 
 		// Can be user auth based on config
@@ -216,10 +230,10 @@ func initRouter(config models.WrapperrConfig) *gin.Engine {
 			admin.POST("/get/tautulli-connection", routes.ApiGetTautulliConncection)
 			admin.POST("/get/config", routes.ApiGetConfig)
 			admin.POST("/set/config", routes.ApiSetConfig)
-			admin.POST("/update/admin", routes.ApiUpdateAdmin)
+			admin.POST("/update/admin", limit, routes.ApiUpdateAdmin)
 			admin.POST("/mfa/enroll", routes.ApiEnrollMFA)
-			admin.POST("/mfa/activate", routes.ApiActivateMFA)
-			admin.POST("/mfa/disable", routes.ApiDisableMFA)
+			admin.POST("/mfa/activate", limit, routes.ApiActivateMFA)
+			admin.POST("/mfa/disable", limit, routes.ApiDisableMFA)
 			admin.POST("/get/log", routes.ApiGetLog)
 			admin.POST("/get/timezones", routes.ApiGetTimezones)
 			admin.POST("/get/cache-statistics", routes.ApiWrapperCacheStatistics)
