@@ -422,6 +422,12 @@ func RegisterSharedPosterReferences(reply models.WrapperrStatisticsReply) {
 	}
 }
 
+// IsSharedPosterReference reports whether the reference was registered for a
+// share link being viewed (RegisterSharedPosterReferences).
+func IsSharedPosterReference(ref PosterReference) bool {
+	return sharedPosterRefs.has(ref)
+}
+
 // IsKnownPosterReference reports whether the exact server hash, rating key and
 // thumb path combination was registered for a statistics page or share link.
 func IsKnownPosterReference(ref PosterReference) bool {
@@ -677,8 +683,26 @@ func EnqueuePoster(config models.TautulliConfig, ref PosterReference, maxAgeDays
 }
 
 // EnqueuePosters schedules downloads for a batch of references, resolving each to
-// its Tautulli server config. Non-blocking.
+// its Tautulli server config, and lets the download endpoint fetch them.
+// Non-blocking.
 func EnqueuePosters(posterRefs []PosterReference, tautulliConfigs []models.TautulliConfig, maxAgeDays int) {
+	enqueueForServers(posterRefs, tautulliConfigs, maxAgeDays, registerPosterReference)
+}
+
+// EnqueueSharedPosters schedules downloads for the posters of a share link
+// being viewed. Posters already cached are skipped by the worker. Viewers of
+// a share link often have no session, and with Plex Auth the download
+// endpoint refuses them, so the server fetches the link's posters itself.
+// Non-blocking.
+func EnqueueSharedPosters(reply models.WrapperrStatisticsReply, tautulliConfigs []models.TautulliConfig, maxAgeDays int) {
+	refs := ExtractUserPosterReferences(reply)
+	refs = append(refs, ExtractYearPosterReferences(reply)...)
+	enqueueForServers(refs, tautulliConfigs, maxAgeDays, nil)
+}
+
+// enqueueForServers queues each reference with the config of its Tautulli
+// server, calling register (if set) for every reference it queues.
+func enqueueForServers(posterRefs []PosterReference, tautulliConfigs []models.TautulliConfig, maxAgeDays int, register func(PosterReference)) {
 	if len(posterRefs) == 0 {
 		return
 	}
@@ -694,7 +718,9 @@ func EnqueuePosters(posterRefs []PosterReference, tautulliConfigs []models.Tautu
 			log.Printf("[Posters] Warning: Could not find Tautulli config for hash %s", ref.ServerHash)
 			continue
 		}
-		registerPosterReference(ref)
+		if register != nil {
+			register(ref)
+		}
 		EnqueuePoster(config, ref, maxAgeDays)
 	}
 }

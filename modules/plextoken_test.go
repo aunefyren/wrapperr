@@ -103,3 +103,53 @@ func TestSessionTokenRejectsOtherAlgorithms(t *testing.T) {
 		t.Fatal("HS512 token accepted")
 	}
 }
+
+// signWithNotBefore signs an admin token whose not-before time is notBefore.
+func signWithNotBefore(t *testing.T, notBefore time.Time) string {
+	t.Helper()
+	payload, err := NewPayload("admin", true, "", time.Now().Add(time.Hour))
+	if err != nil {
+		t.Fatalf("NewPayload: %v", err)
+	}
+	payload.NotBefore = jwt.NewNumericDate(notBefore)
+	token, err := jwt.NewWithClaims(jwt.SigningMethodHS256, payload).SignedString([]byte(testKey))
+	if err != nil {
+		t.Fatalf("sign: %v", err)
+	}
+	return token
+}
+
+// A token is used the moment it is issued. If the clock steps back in
+// between (NTP, a VM or container resync), its not-before time is slightly
+// in the future; that must not end a fresh login.
+func TestTokenToleratesSmallClockStep(t *testing.T) {
+	token := signWithNotBefore(t, time.Now().Add(5*time.Second))
+	if _, err := ParseToken(token, testKey); err != nil {
+		t.Fatalf("ParseToken refused a token 5s ahead: %v", err)
+	}
+	if err := ValidateToken(token, testKey); err != nil {
+		t.Fatalf("ValidateToken refused a token 5s ahead: %v", err)
+	}
+}
+
+func TestTokenRejectsFarFutureNotBefore(t *testing.T) {
+	token := signWithNotBefore(t, time.Now().Add(tokenClockLeeway+time.Minute))
+	if _, err := ParseToken(token, testKey); err == nil {
+		t.Fatal("ParseToken accepted a token not valid for another two minutes")
+	}
+	if err := ValidateToken(token, testKey); err == nil {
+		t.Fatal("ValidateToken accepted a token not valid for another two minutes")
+	}
+}
+
+// The leeway applies to the not-before time only: an expired token stays
+// expired.
+func TestTokenExpiryHasNoLeeway(t *testing.T) {
+	token, _, err := CreateTokenTwo(testKey, "admin", true, "", time.Now().Add(-5*time.Second))
+	if err != nil {
+		t.Fatalf("CreateTokenTwo: %v", err)
+	}
+	if _, err := ParseToken(token, testKey); err == nil {
+		t.Fatal("ParseToken accepted a token that expired 5s ago")
+	}
+}

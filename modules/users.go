@@ -7,6 +7,7 @@ import (
 
 	"github.com/aunefyren/wrapperr/files"
 	"github.com/aunefyren/wrapperr/models"
+	"github.com/aunefyren/wrapperr/utilities"
 )
 
 // maxUserVisits is how many visits (time and IP address) are kept per user.
@@ -106,7 +107,11 @@ func UsersGetIgnoredUserIDs() (users []int, err error) {
 // from Tautulli. Wrapperr's own data, the ignore flag and the visit history,
 // is kept from the stored user, so a sync never undoes an admin's change.
 // Users Tautulli no longer reports are left as they are.
-func mergeTautulliUsers(stored []models.WrapperrUser, tautulliUsers []models.TautulliUserGroup) ([]models.WrapperrUser, error) {
+//
+// An entry with an is_active other than 0 or 1 is skipped and logged. The
+// sync runs on every statistics request, so failing it over one odd entry
+// would break the statistics for everyone.
+func mergeTautulliUsers(stored []models.WrapperrUser, tautulliUsers []models.TautulliUserGroup) []models.WrapperrUser {
 	// Collapse the per-server entries into one user each.
 	reported := []models.WrapperrUser{}
 	reportedIndex := map[int]int{}
@@ -118,7 +123,8 @@ func mergeTautulliUsers(stored []models.WrapperrUser, tautulliUsers []models.Tau
 		case 0:
 			active = false
 		default:
-			return nil, errors.New("Tautulli reported is_active " + strconv.Itoa(group.TautulliUser.IsActive) + " for user ID " + strconv.Itoa(group.TautulliUser.UserID) + ", expected 0 or 1.")
+			log.Println("Skipping user ID " + strconv.Itoa(group.TautulliUser.UserID) + " from Tautulli server '" + utilities.SanitizeLogValue(group.TautulliServer) + "' in the user sync: is_active is " + strconv.Itoa(group.TautulliUser.IsActive) + ", expected 0 or 1.")
+			continue
 		}
 
 		if index, found := reportedIndex[group.TautulliUser.UserID]; found {
@@ -158,5 +164,5 @@ func mergeTautulliUsers(stored []models.WrapperrUser, tautulliUsers []models.Tau
 		stored[index].TautulliServers = user.TautulliServers
 	}
 
-	return stored, nil
+	return stored
 }

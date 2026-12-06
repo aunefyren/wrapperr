@@ -548,9 +548,13 @@ func ApiGetShareLink(context *gin.Context) {
 		ipString := utilities.GetOriginIPString(context)
 		log.Println("Retrieved Wrapperr share link made by User ID/with hash: " + fileName + "." + ipString)
 
-		// Let the link's viewers fetch posters that are no longer cached.
+		// Queue the link's posters, as the statistics page does, so they are
+		// fetched again once they are no longer cached. Registering them lets
+		// the viewer's own retry (POST /download/poster) through as well,
+		// without a session even with Plex Auth.
 		if config.WrapperrCustomize.EnablePosters {
 			files.RegisterSharedPosterReferences(share_link_object.Content.Data)
+			files.EnqueueSharedPosters(share_link_object.Content.Data, config.TautulliConfig, config.WrapperrCustomize.PosterCacheMaxAgeDays)
 		}
 
 		context.JSON(http.StatusCreated, share_link_object)
@@ -721,20 +725,28 @@ func ApiDownloadPoster(context *gin.Context) {
 		return
 	}
 
-	// With Plex Auth, only a signed-in Plex user may make Wrapperr download
-	// from Tautulli, as for the statistics. An admin session is not a user
-	// session.
-	if config.PlexAuth && !middlewares.HasValidSession(context, middlewares.UserSession) {
-		ipString := utilities.GetOriginIPString(context)
-		log.Println("Refused poster download without a Plex user session." + ipString)
-		context.JSON(http.StatusUnauthorized, gin.H{"error": "Failed to authorize request."})
-		return
-	}
-
 	// Validate the thumb path so this endpoint cannot be used to make Wrapperr
 	// request arbitrary URLs from Tautulli using its API key (SSRF protection).
 	if !validThumbPath.MatchString(request.ThumbPath) {
 		context.JSON(http.StatusBadRequest, gin.H{"error": "Invalid thumb path"})
+		return
+	}
+
+	posterRef := files.PosterReference{
+		ServerHash: request.ServerHash,
+		RatingKey:  request.RatingKey,
+		ThumbPath:  request.ThumbPath,
+	}
+
+	// With Plex Auth, only a signed-in Plex user may make Wrapperr download
+	// from Tautulli, as for the statistics. An admin session is not a user
+	// session. The posters of a share link are the exception: viewing the
+	// link queues them anyway (ApiGetShareLink), and its viewers usually
+	// have no session.
+	if config.PlexAuth && !files.IsSharedPosterReference(posterRef) && !middlewares.HasValidSession(context, middlewares.UserSession) {
+		ipString := utilities.GetOriginIPString(context)
+		log.Println("Refused poster download without a Plex user session." + ipString)
+		context.JSON(http.StatusUnauthorized, gin.H{"error": "Failed to authorize request."})
 		return
 	}
 
@@ -750,12 +762,6 @@ func ApiDownloadPoster(context *gin.Context) {
 	if matchedConfig == nil {
 		context.JSON(http.StatusNotFound, gin.H{"error": "Server not found"})
 		return
-	}
-
-	posterRef := files.PosterReference{
-		ServerHash: request.ServerHash,
-		RatingKey:  request.RatingKey,
-		ThumbPath:  request.ThumbPath,
 	}
 
 	// Only fetch posters the server listed on a statistics or share link page, so

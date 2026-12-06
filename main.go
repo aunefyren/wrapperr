@@ -78,8 +78,10 @@ func main() {
 			log.Println("Failed to set time zone from config. Error: " + err.Error())
 			log.Println("Removing value...")
 
-			config.Timezone = ""
-			err = files.SaveConfig(config)
+			config, err = files.UpdateConfig(func(stored *models.WrapperrConfig) error {
+				stored.Timezone = ""
+				return nil
+			})
 			if err != nil {
 				log.Println("Failed to set new time zone in the config. Error: " + err.Error())
 				log.Println("Exiting...")
@@ -386,65 +388,71 @@ func parseFlags(configFile models.WrapperrConfig) (models.WrapperrConfig, error)
 		delete(provided, "plexpublicurl")
 	}
 
-	// Apply each flag only when it was actually provided.
-	if provided["port"] {
-		configFile.WrapperrPort = *port
-	}
-	if provided["timezone"] {
-		configFile.Timezone = *timezone
-	}
-	if provided["applicationname"] {
-		configFile.ApplicationName = *applicationName
-	}
-	if provided["applicationurl"] {
-		configFile.ApplicationURL = *applicationURL
-	}
-	if provided["wrapperrroot"] {
-		configFile.WrapperrRoot = *wrapperrRoot
-	}
-	if provided["createsharelink"] {
-		configFile.CreateShareLinks = strings.EqualFold(*createShareLink, "true")
-	}
-	if provided["plexauth"] {
-		configFile.PlexAuth = strings.EqualFold(*plexAuth, "true")
-	}
-	if provided["basicauth"] {
-		configFile.BasicAuth = strings.EqualFold(*basicAuth, "true")
-	}
-	if provided["usecache"] {
-		configFile.UseCache = strings.EqualFold(*useCache, "true")
-	}
-	if provided["uselogs"] {
-		configFile.UseLogs = strings.EqualFold(*useLogs, "true")
-	}
-	if provided["wintertheme"] {
-		configFile.WinterTheme = strings.EqualFold(*winterTheme, "true")
-	}
-	if provided["disableadminpage"] {
-		configFile.DisableAdminPage = strings.EqualFold(*disableAdminPage, "true")
-	}
+	// Validate before anything is applied, so a bad value changes nothing.
 	if provided["trustedproxies"] {
 		if _, err := utilities.ParseTrustedProxies(*trustedProxies); err != nil {
 			return configFile, err
 		}
-		configFile.TrustedProxies = *trustedProxies
 	}
 
-	// Failsafe, if port is 0, set to default 8282
-	if configFile.WrapperrPort == 0 {
-		configFile.WrapperrPort = 8282
+	// Apply each flag only when it was actually provided.
+	applyFlags := func(config *models.WrapperrConfig) {
+		if provided["port"] {
+			config.WrapperrPort = *port
+		}
+		if provided["timezone"] {
+			config.Timezone = *timezone
+		}
+		if provided["applicationname"] {
+			config.ApplicationName = *applicationName
+		}
+		if provided["applicationurl"] {
+			config.ApplicationURL = *applicationURL
+		}
+		if provided["wrapperrroot"] {
+			config.WrapperrRoot = *wrapperrRoot
+		}
+		if provided["createsharelink"] {
+			config.CreateShareLinks = strings.EqualFold(*createShareLink, "true")
+		}
+		if provided["plexauth"] {
+			config.PlexAuth = strings.EqualFold(*plexAuth, "true")
+		}
+		if provided["basicauth"] {
+			config.BasicAuth = strings.EqualFold(*basicAuth, "true")
+		}
+		if provided["usecache"] {
+			config.UseCache = strings.EqualFold(*useCache, "true")
+		}
+		if provided["uselogs"] {
+			config.UseLogs = strings.EqualFold(*useLogs, "true")
+		}
+		if provided["wintertheme"] {
+			config.WinterTheme = strings.EqualFold(*winterTheme, "true")
+		}
+		if provided["disableadminpage"] {
+			config.DisableAdminPage = strings.EqualFold(*disableAdminPage, "true")
+		}
+		if provided["trustedproxies"] {
+			config.TrustedProxies = *trustedProxies
+		}
+
+		// Failsafe, if port is 0, set to default 8282
+		if config.WrapperrPort == 0 {
+			config.WrapperrPort = 8282
+		}
 	}
 
 	// Nothing was overridden on the command line, so leave config.json untouched.
 	if len(provided) == 0 {
+		applyFlags(&configFile)
 		return configFile, nil
 	}
 
-	// Persist the overridden values back to config.json.
-	err := files.SaveConfig(configFile)
-	if err != nil {
-		return configFile, err
-	}
-
-	return configFile, nil
+	// Persist the overridden values to config.json, applied to the stored
+	// config under its lock rather than saving the copy read at start-up.
+	return files.UpdateConfig(func(config *models.WrapperrConfig) error {
+		applyFlags(config)
+		return nil
+	})
 }

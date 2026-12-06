@@ -173,3 +173,19 @@ func TestHashAndSaltUsesDefaultCost(t *testing.T) {
 		t.Fatal("a fresh hash should not need a rehash")
 	}
 }
+
+// An unknown user ID is the caller's mistake, not a server failure.
+func TestApiGetUserUnknownIsNotFound(t *testing.T) {
+	router := setupAdminLogin(t, false, "")
+	router.POST("/api/get/users/:userId", ApiGetUser)
+	if err := files.SaveUsers([]models.WrapperrUser{{UserID: 1, User: "kari", Active: true}}); err != nil {
+		t.Fatalf("SaveUsers: %v", err)
+	}
+
+	if recorder := postJSONTo(router, "/api/get/users/1", nil); recorder.Code != http.StatusOK {
+		t.Fatalf("known user: status %d, body %s", recorder.Code, recorder.Body.String())
+	}
+	if recorder := postJSONTo(router, "/api/get/users/2", nil); recorder.Code != http.StatusNotFound {
+		t.Fatalf("unknown user: status %d, want 404, body %s", recorder.Code, recorder.Body.String())
+	}
+}
