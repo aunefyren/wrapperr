@@ -37,8 +37,11 @@ func main() {
 		os.Exit(1)
 	}
 
-	// Set log file as log destination
-	log.SetOutput(logFile)
+	// Set log file as log destination. Timestamps are written by
+	// utilities.NewTimestampWriter, in the configured time zone, which the
+	// admin page can change while Wrapperr runs.
+	log.SetFlags(0)
+	log.SetOutput(utilities.NewTimestampWriter(logFile))
 	fmt.Println("Log file set.")
 
 	// Load config file
@@ -65,7 +68,7 @@ func main() {
 	os.Stderr = w
 
 	// writes with log.Print should also write to mw
-	log.SetOutput(mw)
+	log.SetOutput(utilities.NewTimestampWriter(mw))
 
 	// Set time zone from config if it is not empty
 	if config.Timezone != "" {
@@ -84,7 +87,12 @@ func main() {
 			}
 
 		} else {
+			// Wrapperr's own dates use utilities.Location(), which the admin
+			// page can change later. time.Local is set too, for everything
+			// else (such as gin's request log), but only here: no other
+			// goroutine runs yet, and assigning it later would be a data race.
 			time.Local = loc
+			utilities.SetLocation(loc)
 			log.Println("Timezone set to " + config.Timezone + ".")
 		}
 	}

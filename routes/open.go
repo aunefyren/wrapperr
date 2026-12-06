@@ -1,6 +1,7 @@
 package routes
 
 import (
+	"crypto/subtle"
 	"errors"
 	"io"
 	"log"
@@ -321,7 +322,7 @@ func ApiLogInAdmin(context *gin.Context) {
 		}
 		upgradePasswordHash(adminConfig.AdminPassword, password)
 
-		token, err := modules.CreateToken(adminConfig.AdminUsername, true, "")
+		token, err := modules.CreateAdminToken(adminConfig.AdminUsername, adminConfig.SessionEpoch)
 		if err != nil {
 			log.Println("Failed to create JWT token. Error: " + err.Error())
 			context.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to create JWT token."})
@@ -504,26 +505,42 @@ func ApiGetShareLink(context *gin.Context) {
 		return
 	}
 
+	// Every failure gets the same answer: telling "expired" apart from
+	// "invalid" before checking the hash would reveal which user IDs have
+	// made a link. Nothing is written here, so an anonymous lookup cannot
+	// overwrite a link the user is saving at the same moment; housekeeping
+	// deletes expired links.
+	invalidLink := func(reason string) {
+		log.Println("Failed to retrieve Wrapperr share link with hash: " + utilities.SanitizeLogValue(link_payload.Hash) + ". " + reason)
+		context.JSON(http.StatusBadRequest, gin.H{"error": "Invalid shared link."})
+		context.Abort()
+	}
+
 	share_link_object, err := files.GetLink(fileName)
 	if err != nil {
-		log.Println("Failed to get link file. Error: " + err.Error())
-		context.JSON(http.StatusInternalServerError, gin.H{"error": "Invalid shared link."})
-		context.Abort()
+		invalidLink("Error: " + err.Error())
 		return
 	}
 
-	currentTime := time.Now()
-	linkTime, err := time.Parse("2006-01-02", share_link_object.Date)
+	if subtle.ConstantTimeCompare([]byte(share_link_object.Hash), []byte(hash)) != 1 {
+		invalidLink("Wrong hash.")
+		return
+	}
+
+	expired, err := files.ShareLinkExpired(share_link_object.Date, time.Now())
 	if err != nil {
-		log.Println("Failed to parse link date. Error: " + err.Error())
-		context.JSON(http.StatusInternalServerError, gin.H{"error": "Invalid shared link."})
+		invalidLink("Failed to parse link date. Error: " + err.Error())
+		return
+	}
+
+	if expired || share_link_object.Expired {
+		log.Println("Share link " + fileName + " has expired.")
+		context.JSON(http.StatusBadRequest, gin.H{"error": "This shared link has expired."})
 		context.Abort()
 		return
 	}
 
-	linkTime = linkTime.Add(7 * 24 * time.Hour)
-
-	if !linkTime.Before(currentTime) && share_link_object.Hash == hash && !share_link_object.Expired {
+	{
 		share_link_object.Message = "Shared link retrieved."
 		share_link_object.Error = false
 		applyShareLinkFunctions(share_link_object, config)
@@ -537,24 +554,6 @@ func ApiGetShareLink(context *gin.Context) {
 		}
 
 		context.JSON(http.StatusCreated, share_link_object)
-		return
-	} else {
-		returnError := errors.New("Invalid shared link.")
-
-		if linkTime.Before(currentTime) {
-
-			share_link_object.Expired = true
-			err = files.SaveLink(share_link_object, config.PlexAuth)
-			if err != nil {
-				log.Println("Failed to save share link. Error: " + err.Error())
-			}
-			returnError = errors.New("This shared link has expired.")
-		}
-
-		log.Println("Failed to retrieve Wrapperr share link with hash: " + utilities.SanitizeLogValue(link_payload.Hash) + ".")
-
-		context.JSON(http.StatusBadRequest, gin.H{"error": returnError.Error()})
-		return
 	}
 }
 
@@ -628,8 +627,10 @@ func ApiLoginPlexAuth(context *gin.Context) {
 }
 
 // ApiLogout removes a session cookie. The body names the session to end:
-// {"session": "admin"} or {"session": "user"}. The JWT itself stays valid
-// until it expires; only the browser forgets it.
+// {"session": "admin"} or {"session": "user"}. Logging out of a valid admin
+// session also ends the admin's sessions on every other device, so a copy of
+// the cookie stops working. A user JWT stays valid until it expires; only
+// the browser forgets it.
 func ApiLogout(context *gin.Context) {
 	var request struct {
 		Session string `json:"session"`
@@ -642,6 +643,15 @@ func ApiLogout(context *gin.Context) {
 	if !ok {
 		context.JSON(http.StatusBadRequest, gin.H{"error": "Unknown session."})
 		return
+	}
+	// Only a valid admin session may end the admin sessions; otherwise anyone
+	// could log the admin out.
+	if kind == middlewares.AdminSession && middlewares.HasValidSession(context, middlewares.AdminSession) {
+		if _, err := files.EndAdminSessions(); err != nil {
+			log.Println("Failed to end admin sessions. Error: " + err.Error())
+		} else {
+			log.Println("Admin logged out. All admin sessions ended." + utilities.GetOriginIPString(context))
+		}
 	}
 	middlewares.ClearSessionCookie(context, kind)
 	context.JSON(http.StatusOK, gin.H{"message": "Logged out.", "error": false})

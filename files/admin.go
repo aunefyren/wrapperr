@@ -72,6 +72,18 @@ func UpdateAdminConfig(update func(config *models.AdminConfig) error) error {
 // ClaimAdmin saves the first admin account. It returns
 // ErrAdminAlreadyConfigured if an admin exists, so two parallel first-run
 // requests cannot both create one.
+// EndAdminSessions raises the admin session epoch, which ends every admin
+// session on every device. It returns the new epoch.
+func EndAdminSessions() (int, error) {
+	epoch := 0
+	err := UpdateAdminConfig(func(config *models.AdminConfig) error {
+		config.SessionEpoch++
+		epoch = config.SessionEpoch
+		return nil
+	})
+	return epoch, err
+}
+
 func ClaimAdmin(config models.AdminConfig) error {
 	return UpdateAdminConfig(func(current *models.AdminConfig) error {
 		if adminConfigured(*current) {

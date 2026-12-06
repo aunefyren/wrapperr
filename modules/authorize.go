@@ -86,8 +86,18 @@ func ParseToken(signedToken string, privateKey string) (*models.Payload, error) 
 
 }
 
+// CreateAdminToken creates an admin session JWT bound to the admin session
+// epoch, so raising the epoch (files.EndAdminSessions) ends it.
+func CreateAdminToken(username string, epoch int) (string, error) {
+	return createSessionToken(username, true, "", epoch)
+}
+
 // CreateToken creates a new JWT token used to validate a users session. Valid for three days by default.
 func CreateToken(username string, admin bool, authtoken string) (string, error) {
+	return createSessionToken(username, admin, authtoken, 0)
+}
+
+func createSessionToken(username string, admin bool, authtoken string, adminEpoch int) (string, error) {
 
 	PrivateKey, err := files.GetPrivateKey()
 	if err != nil {
@@ -98,7 +108,7 @@ func CreateToken(username string, admin bool, authtoken string) (string, error) 
 
 	duration := time.Now().Add(SessionDuration)
 
-	token, _, err := CreateTokenTwo(PrivateKey, username, admin, authtoken, duration)
+	token, _, err := createTokenWithEpoch(PrivateKey, username, admin, authtoken, duration, adminEpoch)
 	if err != nil {
 		log.Println("Failed to create session token. Error: ")
 		log.Println(err)
@@ -110,6 +120,10 @@ func CreateToken(username string, admin bool, authtoken string) (string, error) 
 
 // CreateToken creates a new token for a specific username and duration
 func CreateTokenTwo(PrivateKey string, username string, admin bool, authtoken string, duration time.Time) (token string, payload models.Payload, err error) {
+	return createTokenWithEpoch(PrivateKey, username, admin, authtoken, duration, 0)
+}
+
+func createTokenWithEpoch(PrivateKey string, username string, admin bool, authtoken string, duration time.Time, adminEpoch int) (token string, payload models.Payload, err error) {
 	token = ""
 	payload = models.Payload{}
 	err = nil
@@ -117,6 +131,10 @@ func CreateTokenTwo(PrivateKey string, username string, admin bool, authtoken st
 	payload, err = NewPayload(username, admin, authtoken, duration)
 	if err != nil {
 		return token, payload, err
+	}
+
+	if admin {
+		payload.AdminEpoch = adminEpoch
 	}
 
 	payload.PlexToken, err = sealPlexToken(PrivateKey, authtoken)

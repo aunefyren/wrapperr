@@ -115,6 +115,12 @@ func AuthGetPayloadFromAuthorization(authorizationHeader string, config models.W
 			return payload, http.StatusUnauthorized, errors.New("Session token not accepted. Please relog.")
 		}
 
+		// An admin token from before the last password change, MFA change
+		// or admin logout is no longer accepted.
+		if payloadTwo.Admin && payloadTwo.AdminEpoch != adminConfig.SessionEpoch {
+			return payload, http.StatusUnauthorized, errors.New("Session token not accepted. Please relog.")
+		}
+
 		payload = *payloadTwo
 	} else {
 		// HTTP Basic is only accepted by the admin login (ApiLogInAdmin), which

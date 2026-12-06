@@ -4,6 +4,10 @@ type AdminConfig struct {
 	AdminUsername  string `json:"admin_username"`
 	AdminPassword  string `json:"admin_password"`
 	AdminMFASecret string `json:"admin_mfa_secret"`
+	// SessionEpoch is written into every admin JWT. Raising it ends every
+	// admin session (password change, MFA change, admin logout) without
+	// touching the signing key, so Plex users stay signed in.
+	SessionEpoch int `json:"admin_session_epoch"`
 }
 
 type AdminConfigUpdateRequest struct {

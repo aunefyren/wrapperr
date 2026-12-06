@@ -216,8 +216,7 @@ func ApiGetUserShareLink(context *gin.Context) {
 		return
 	}
 
-	currentTime := time.Now()
-	linkTime, err := time.Parse("2006-01-02", share_link_object.Date)
+	expired, err := files.ShareLinkExpired(share_link_object.Date, time.Now())
 	if err != nil {
 		log.Println("Failed to retrieve saved Wrapperr link. Error: " + err.Error())
 		context.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to retrieve saved Wrapperr link."})
@@ -225,9 +224,7 @@ func ApiGetUserShareLink(context *gin.Context) {
 		return
 	}
 
-	linkTime = linkTime.Add(7 * 24 * time.Hour)
-
-	if !linkTime.Before(currentTime) {
+	if !expired && !share_link_object.Expired {
 
 		stringReply := models.StringReply{
 			Message: "Retrieved Wrapperr link created by user.",

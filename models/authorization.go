@@ -39,6 +39,9 @@ type Payload struct {
 	// claim, which is ignored, so those sessions must sign in again.
 	AuthToken string `json:"-"`
 	PlexToken string `json:"pt,omitempty"`
+	// AdminEpoch is the admin SessionEpoch the token was issued under. An
+	// admin token is only accepted while it matches the stored value.
+	AdminEpoch int `json:"ae,omitempty"`
 }
 
 type JWTMaker struct {

@@ -60,9 +60,14 @@ func TestApiUpdateAdminChangesUsernameAndPassword(t *testing.T) {
 		t.Error("new password not saved")
 	}
 
+	// The admin sessions end through the epoch; the signing key, and with it
+	// the Plex user sessions, stay.
 	after, _ := files.GetConfig()
-	if after.PrivateKey == before.PrivateKey {
-		t.Error("private key not rotated, old sessions stay valid")
+	if after.PrivateKey != before.PrivateKey {
+		t.Error("private key rotated, which logs out every Plex user")
+	}
+	if adminConfig.SessionEpoch != 1 {
+		t.Errorf("session epoch = %d, want 1", adminConfig.SessionEpoch)
 	}
 
 	if code := postAdminLogin(router, loginBody("newadmin", "new-pass-456", ""), nil).Code; code != http.StatusOK {

@@ -485,8 +485,8 @@ function update_password() {
                 document.getElementById("update_admin_button").disabled = false;
                 document.getElementById("update_admin_button").style.opacity = '1';
             } else {
-                // The new password rotated the signing key, so the session
-                // is no longer valid.
+                // Changing the account ends every admin session, this one
+                // included.
                 end_session("admin", function() { location.reload(); });
             }
 

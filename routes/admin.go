@@ -148,8 +148,10 @@ func ApiSetConfig(context *gin.Context) {
 		return
 	}
 
+	// Applies to the next requests. time.Local is not changed: assigning it
+	// while other requests read the clock is a data race.
 	if new_time != nil {
-		time.Local = new_time
+		utilities.SetLocation(new_time)
 	}
 
 	if config_payload.ClearCache {
@@ -240,6 +242,8 @@ func ApiUpdateAdmin(context *gin.Context) {
 	err = files.UpdateAdminConfig(func(current *models.AdminConfig) error {
 		current.AdminUsername = admin_payload.AdminUsername
 		current.AdminPassword = hash
+		// End every admin session. Plex users stay signed in.
+		current.SessionEpoch++
 		return nil
 	})
 	if err != nil {
@@ -249,18 +253,8 @@ func ApiUpdateAdmin(context *gin.Context) {
 		return
 	}
 
-	// Update the private key to delete old logins
-	_, err = files.UpdatePrivateKey()
-	if err != nil {
-		log.Println("Failed to update private key. Error: " + err.Error())
-		log.Println("Admin account updated, but failed to rotate private key. Old logins still function.")
-		context.JSON(http.StatusInternalServerError, gin.H{"error": "Admin account updated, but failed to rotate private key. Old logins still function."})
-		context.Abort()
-		return
-	}
-
 	ipString := utilities.GetOriginIPString(context)
-	log.Println("Admin account updated. All sessions ended." + ipString)
+	log.Println("Admin account updated. All admin sessions ended." + ipString)
 
 	context.JSON(http.StatusOK, gin.H{"message": "Admin account updated."})
 	return
@@ -764,11 +758,14 @@ func ApiActivateMFA(context *gin.Context) {
 	}
 
 	errMFAActive := errors.New("MFA is already enabled.")
+	epoch := 0
 	err = files.UpdateAdminConfig(func(current *models.AdminConfig) error {
 		if current.AdminMFASecret != "" {
 			return errMFAActive
 		}
 		current.AdminMFASecret = request.Secret
+		current.SessionEpoch++
+		epoch = current.SessionEpoch
 		return nil
 	})
 	if errors.Is(err, errMFAActive) {
@@ -780,8 +777,10 @@ func ApiActivateMFA(context *gin.Context) {
 		return
 	}
 
+	keepAdminSignedIn(context, epoch)
+
 	ipString := utilities.GetOriginIPString(context)
-	log.Println("Admin MFA enabled." + ipString)
+	log.Println("Admin MFA enabled. Other admin sessions ended." + ipString)
 	context.JSON(http.StatusOK, gin.H{"message": "MFA enabled.", "error": false})
 }
 
@@ -810,8 +809,11 @@ func ApiDisableMFA(context *gin.Context) {
 		return
 	}
 
+	epoch := 0
 	err = files.UpdateAdminConfig(func(current *models.AdminConfig) error {
 		current.AdminMFASecret = ""
+		current.SessionEpoch++
+		epoch = current.SessionEpoch
 		return nil
 	})
 	if err != nil {
@@ -820,7 +822,26 @@ func ApiDisableMFA(context *gin.Context) {
 		return
 	}
 
+	keepAdminSignedIn(context, epoch)
+
 	ipString := utilities.GetOriginIPString(context)
-	log.Println("Admin MFA disabled." + ipString)
+	log.Println("Admin MFA disabled. Other admin sessions ended." + ipString)
 	context.JSON(http.StatusOK, gin.H{"message": "MFA disabled.", "error": false})
+}
+
+// keepAdminSignedIn gives the admin who just changed MFA a session under the
+// new epoch, so only their other sessions end. API clients using a Bearer
+// token have to log in again.
+func keepAdminSignedIn(context *gin.Context, epoch int) {
+	adminConfig, err := files.GetAdminConfig()
+	if err != nil {
+		log.Println("Failed to load admin configuration for a new session. Error: " + err.Error())
+		return
+	}
+	token, err := modules.CreateAdminToken(adminConfig.AdminUsername, epoch)
+	if err != nil {
+		log.Println("Failed to create a new admin session. Error: " + err.Error())
+		return
+	}
+	middlewares.SetSessionCookie(context, middlewares.AdminSession, token)
 }
