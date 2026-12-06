@@ -282,9 +282,15 @@ func ApiWrapperGetStatistics(context *gin.Context) {
 		userId = plex_object.ID
 		userEmail = plex_object.Email
 
-		// Check for friendly name using Tautulli
+		// Check for friendly name using Tautulli. A Plex account Tautulli
+		// does not know is not a user of this server.
 		wrapperrUser, err := modules.UsersGetUser(userId)
-		if err != nil {
+		if errors.Is(err, modules.ErrUserNotFound) {
+			log.Println("Plex account " + strconv.Itoa(userId) + " is not a user on any Tautulli server." + utilities.GetOriginIPString(context))
+			context.JSON(http.StatusForbidden, gin.H{"error": "This Plex account is not a user on this server."})
+			context.Abort()
+			return
+		} else if err != nil {
 			log.Println("Failed to find Wrapperr user. Error: " + err.Error())
 			context.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to find Wrapperr user."})
 			context.Abort()
@@ -334,9 +340,15 @@ func ApiWrapperGetStatistics(context *gin.Context) {
 			return
 		}
 
-		// Check for friendly name using Tautulli
+		// Check for friendly name using Tautulli. Tautulli knows the user,
+		// but the user sync may have skipped them (see mergeTautulliUsers).
 		wrapperrUser, err := modules.UsersGetUser(userId)
-		if err != nil {
+		if errors.Is(err, modules.ErrUserNotFound) {
+			log.Println("User " + strconv.Itoa(userId) + " was found in Tautulli but not in the synced users.")
+			context.JSON(http.StatusNotFound, gin.H{"error": "Could not find a matching user."})
+			context.Abort()
+			return
+		} else if err != nil {
 			log.Println("Failed to find Wrapperr user. Error: " + err.Error())
 			context.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to find Wrapperr user."})
 			context.Abort()

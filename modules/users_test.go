@@ -35,10 +35,7 @@ func TestMergeTautulliUsersKeepsWrapperrData(t *testing.T) {
 		tautulliUser(2, "ola", 1, "server-a"),
 	}
 
-	merged, err := mergeTautulliUsers(stored, reported)
-	if err != nil {
-		t.Fatalf("mergeTautulliUsers: %v", err)
-	}
+	merged := mergeTautulliUsers(stored, reported)
 	if len(merged) != 3 {
 		t.Fatalf("got %d users, want 3: %+v", len(merged), merged)
 	}
@@ -70,11 +67,25 @@ func TestMergeTautulliUsersKeepsWrapperrData(t *testing.T) {
 	}
 }
 
-// An is_active other than 0 or 1 used to dereference a nil error and panic.
-func TestMergeTautulliUsersRejectsUnknownActiveValue(t *testing.T) {
-	_, err := mergeTautulliUsers(nil, []models.TautulliUserGroup{tautulliUser(1, "kari", 2, "server-a")})
-	if err == nil {
-		t.Fatal("expected an error for is_active 2")
+// An is_active other than 0 or 1 used to dereference a nil error and panic,
+// and then failed the whole sync, which runs on every statistics request.
+// Now only that entry is skipped: the stored user is left as it was and the
+// other users are still synced.
+func TestMergeTautulliUsersSkipsUnknownActiveValue(t *testing.T) {
+	stored := []models.WrapperrUser{{UserID: 1, User: "kari", Active: true, TautulliServers: []string{"server-a"}}}
+	merged := mergeTautulliUsers(stored, []models.TautulliUserGroup{
+		tautulliUser(1, "renamed", 2, "server-a"),
+		tautulliUser(2, "ola", 1, "server-a"),
+	})
+
+	if len(merged) != 2 {
+		t.Fatalf("got %d users, want 2: %+v", len(merged), merged)
+	}
+	if merged[0].User != "kari" || !merged[0].Active {
+		t.Errorf("user with is_active 2 was changed: %+v", merged[0])
+	}
+	if merged[1].UserID != 2 || !merged[1].Active {
+		t.Errorf("other user not synced: %+v", merged[1])
 	}
 }
 

@@ -320,7 +320,7 @@ func TautulliSyncUsersToWrapperr() error {
 	}
 
 	err = files.UpdateUsers(func(stored []models.WrapperrUser) ([]models.WrapperrUser, error) {
-		return mergeTautulliUsers(stored, users)
+		return mergeTautulliUsers(stored, users), nil
 	})
 	if err != nil {
 		log.Println("Failed to sync users. Error: " + err.Error())

@@ -14,6 +14,12 @@ import (
 // SessionDuration is how long a session JWT, and the cookie holding it, lasts.
 const SessionDuration = 3 * 24 * time.Hour
 
+// tokenClockLeeway is how far in the future a token's not-before time may be.
+// Tokens are used the moment they are issued, so without leeway a clock that
+// steps back (an NTP correction, a VM or container clock resync) or skew
+// between instances rejects a fresh login.
+const tokenClockLeeway = time.Minute
+
 func ValidateToken(signedToken string, privateKey string) (err error) {
 	token, err := jwt.ParseWithClaims(
 		signedToken,
@@ -22,6 +28,7 @@ func ValidateToken(signedToken string, privateKey string) (err error) {
 			return []byte(privateKey), nil
 		},
 		jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}),
+		jwt.WithLeeway(tokenClockLeeway),
 	)
 	if err != nil {
 		return
@@ -39,7 +46,7 @@ func ValidateToken(signedToken string, privateKey string) (err error) {
 		err = errors.New("Token has expired.")
 		return
 	}
-	if claims.NotBefore.Time.After(now) {
+	if claims.NotBefore.Time.After(now.Add(tokenClockLeeway)) {
 		err = errors.New("Token has not begun.")
 		return
 	}
@@ -56,6 +63,7 @@ func ParseToken(signedToken string, privateKey string) (*models.Payload, error) 
 			return []byte(privateKey), nil
 		},
 		jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}),
+		jwt.WithLeeway(tokenClockLeeway),
 	)
 	if err != nil {
 		return nil, err
@@ -73,7 +81,7 @@ func ParseToken(signedToken string, privateKey string) (*models.Payload, error) 
 		err = errors.New("Token has expired.")
 		return nil, err
 	}
-	if claims.NotBefore.Time.After(now) {
+	if claims.NotBefore.Time.After(now.Add(tokenClockLeeway)) {
 		err = errors.New("Token has not begun.")
 		return nil, err
 	}

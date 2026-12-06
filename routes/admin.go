@@ -431,7 +431,11 @@ func ApiGetUser(context *gin.Context) {
 	}
 
 	user, err := modules.UsersGetUser(userIDInt)
-	if err != nil {
+	if errors.Is(err, modules.ErrUserNotFound) {
+		context.JSON(http.StatusNotFound, gin.H{"error": "User not found."})
+		context.Abort()
+		return
+	} else if err != nil {
 		log.Println("Failed to get user. Error: " + err.Error())
 		context.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to get user."})
 		context.Abort()
@@ -502,7 +506,11 @@ func ApiGetUserStatistics(context *gin.Context) {
 	}
 
 	user, err := modules.UsersGetUser(userIDInt)
-	if err != nil {
+	if errors.Is(err, modules.ErrUserNotFound) {
+		context.JSON(http.StatusNotFound, gin.H{"error": "User not found."})
+		context.Abort()
+		return
+	} else if err != nil {
 		log.Println("Failed to get user. Error: " + err.Error())
 		context.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to get user."})
 		context.Abort()
