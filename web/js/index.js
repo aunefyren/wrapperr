@@ -22,7 +22,7 @@ function wrapped_link_actions(hash) {
             try {
                 var result= JSON.parse(this.responseText);
             } catch(error) {
-                document.getElementById('stats').innerHTML = "API response can't be parsed.";
+                document.getElementById('stats').textContent = "API response can't be parsed.";
                 console.log("API response can't be parsed. Response: " + this.responseText);
                 reset_button();
                 return;
@@ -30,7 +30,7 @@ function wrapped_link_actions(hash) {
 
             if(result.error) {
                 var statsDiv = document.getElementById('stats');
-                statsDiv.innerHTML = '<p></p><img id="bored_image" src="assets/img/bored.svg" style="width: 10em; height: 10em; display:block; margin: 1em auto;">';
+                statsDiv.innerHTML = '<p></p><img id="bored_image" class="illustration illustration-bored" src="assets/img/bored.svg" alt="">';
                 statsDiv.querySelector('p').textContent = result.error;
             } else {
                 results = result.content.data;
@@ -48,26 +48,23 @@ function wrapped_link_actions(hash) {
 function sign_out() {
 
     end_session("user");
-    document.getElementById('search_wrapped_form').style.display = 'none';
-    document.getElementById('plex_login_form').style.display = 'block';
+    document.getElementById('search_wrapped_form').hidden = true;
+    document.getElementById('plex_login_form').hidden = false;
     document.getElementById("plex_login_button").disabled = false;
-    document.getElementById("plex_login_button").style.opacity = '1';
     document.getElementById("search_wrapped_button").disabled = true;
-    document.getElementById("search_wrapped_button").style.opacity = '0.5';
-    document.getElementById('sign_out_div').style.display = 'none';
+    document.getElementById('sign_out_div').hidden = true;
 
-    document.getElementById('share_wrapped_title_div').style.display = 'none';
-    document.getElementById('share_wrapped_div').style.display = 'none';
+    if(document.getElementById('share_link_url')) {
+        showShareLink('share_link', '');
+    }
 
 }
 
 function search_wrapperr(){
     
     document.getElementById("search_wrapped_button").disabled = true;
-    document.getElementById("search_wrapped_button").style.opacity = '0.5';
     document.getElementById("plex_signout_button").disabled = true;
-    document.getElementById("plex_signout_button").style.opacity = '0.5';
-    document.getElementById('results_error').innerHTML = "";
+    showFormMessage('results_error', '');
     get_functions();
 
 }
@@ -75,7 +72,7 @@ function search_wrapperr(){
 function plex_login(){
 
     if(!wrapperr_configured) {
-        document.getElementById('results_error').innerHTML = "Wrapperr is not configured.";
+        showFormMessage('results_error', pageText('wrapperr_not_configured'), 'error');
         return;
     }
     
@@ -89,7 +86,7 @@ function plex_login(){
             try {
                 var result= JSON.parse(this.responseText);
             } catch(error) {
-                document.getElementById('results_error').innerHTML = "API response can't be parsed.";
+                showFormMessage('results_error', pageText('wrapperr_api_error'), 'error');
                 console.log("API response can't be parsed. Response: " + this.responseText);
                 return;
             }
@@ -97,7 +94,7 @@ function plex_login(){
             //console.log(result);
 
             if(result.id == "" || result.code == "") {
-                document.getElementById('results_error').innerHTML = "Failed to retrieve ID and/or Code from Plex Auth.";
+                showFormMessage('results_error', pageText('wrapperr_plex_error'), 'error');
 
             } else {
 
@@ -111,7 +108,6 @@ function plex_login(){
                 id = result.id;
 
                 document.getElementById("plex_login_button").disabled = false;
-                document.getElementById("plex_login_button").style.opacity = '1';
 
             }
         }
@@ -126,9 +122,8 @@ function plex_login(){
 
 function pop_up_login() {
 
-    document.getElementById('plex_login_button_text').innerHTML = 'Loading...';
+    document.getElementById('plex_login_button_text').textContent = pageText('wrapperr_loading');
     document.getElementById("plex_login_button").disabled = true;
-    document.getElementById("plex_login_button").style.opacity = '0.5';
 
     const openedWindow = window.open(
         url,
@@ -137,7 +132,7 @@ function pop_up_login() {
     );
 
     if (openedWindow == null || typeof(openedWindow)=='undefined') {
-        alert("Failed to open login window. Your browser might be blocking pop-up windows.");
+        showFormMessage('results_error', pageText('wrapperr_popup_blocked'), "error");
         reset_button();
         return;
     }
@@ -181,7 +176,7 @@ function check_token(code, id) {
             try {
                 var result= JSON.parse(this.responseText);
             } catch(error) {
-                document.getElementById('results_error').innerHTML = "API response can't be parsed.";
+                showFormMessage('results_error', pageText('wrapperr_api_error'), 'error');
                 console.log('API response can\'t be parsed. Response: ' + this.responseText);
                 reset_button();
                 return;
@@ -205,9 +200,8 @@ function check_token(code, id) {
 }
 
 function reset_button() {
-    document.getElementById('plex_login_button_text').innerHTML = 'Sign in using Plex';
+    document.getElementById('plex_login_button_text').textContent = pageText('wrapperr_plex_sign_in');
     document.getElementById("plex_login_button").disabled = false;
-    document.getElementById("plex_login_button").style.opacity = '1';
 }
 
 function validate_cookie_user() {
@@ -218,7 +212,7 @@ function validate_cookie_user() {
             try {
                 var result= JSON.parse(this.responseText);
             } catch(error) {
-                document.getElementById('results_error').innerHTML = "API response can't be parsed.";
+                showFormMessage('results_error', pageText('wrapperr_api_error'), 'error');
                 console.log("API response can't be parsed. Response: " + this.responseText);
                 reset_button();
                 return;
@@ -228,17 +222,15 @@ function validate_cookie_user() {
 
             if(result.error) {
                 // No session, or an expired one: keep the Plex sign-in.
-                document.getElementById('search_wrapped_form').style.display = 'none';
-                document.getElementById('sign_out_div').style.display = 'none';
-                document.getElementById('plex_login_form').style.display = 'block';
+                document.getElementById('search_wrapped_form').hidden = true;
+                document.getElementById('sign_out_div').hidden = true;
+                document.getElementById('plex_login_form').hidden = false;
             } else {
-                document.getElementById('search_wrapped_form').style.display = 'block';
-                document.getElementById('plex_login_form').style.display = 'none';
-                document.getElementById('sign_out_div').style.display = 'block';
+                document.getElementById('search_wrapped_form').hidden = false;
+                document.getElementById('plex_login_form').hidden = true;
+                document.getElementById('sign_out_div').hidden = false;
                 document.getElementById("plex_login_button").disabled = true;
-                document.getElementById("plex_login_button").style.opacity = '0.5';
                 document.getElementById("search_wrapped_button").disabled = false;
-                document.getElementById("search_wrapped_button").style.opacity = '1';
                 get_user_links();
             }
 
@@ -269,9 +261,11 @@ function get_user_links() {
             
             if(!result.error) {
 
-                document.getElementById('share_wrapped_url').textContent = window.location.href.split('?')[0] + '?hash=' + result.data;
-                document.getElementById('share_wrapped_title_div').style.display = 'block';
-                document.getElementById('share_wrapped_div').style.display = 'flex';
+                var container = document.getElementById('share_link_container');
+                if(!document.getElementById('share_link_url')) {
+                    container.innerHTML = shareLinkHtml('share_link', 'delete_link_user');
+                }
+                showShareLink('share_link', window.location.href.split('?')[0] + '?hash=' + result.data);
 
             }
 
@@ -310,7 +304,10 @@ function get_api_base_url() {
 // Helper function to apply common version result settings
 function apply_version_result_settings(result, options) {
     options = options || {};
-    
+
+    // Admin-set wording for buttons and messages
+    setPageText(result.wrapperr_text);
+
     // Set API URL if root is configured
     if(result.wrapperr_root != "") {
         api_url = window.location.origin + "/" + result.wrapperr_root + "/api/";
@@ -397,7 +394,7 @@ function get_wrapper_version(link_mode, hash) {
                     cookie_login_actions(result.user_session);
                     plex_login();
                 } else if(!wrapperr_configured) {
-                    document.getElementById('results_error').innerHTML = "Wrapperr is not configured.";
+                    showFormMessage('results_error', pageText('wrapperr_not_configured'), 'error');
                 }   
 
                 // Remove the loading screen after one second
@@ -419,10 +416,6 @@ function get_wrapper_version(link_mode, hash) {
     return;
 }
 
-function open_link_user() {
-    window.open(document.getElementById('share_wrapped_url').textContent, '_blank').focus();
-}
-
 function get_wrapper_version_for_admin(wrappedData) {
     // Get wrapper version and functions, then load the wrapped page
     var xhttp = new XMLHttpRequest();
@@ -432,12 +425,12 @@ function get_wrapper_version_for_admin(wrappedData) {
                 var result = JSON.parse(this.responseText);
             } catch(error) {
                 console.log('Failed to parse Wrapperr version. Response: ' + this.responseText);
-                document.getElementById("results_error").innerHTML = 'The API did not respond correctly.';
+                showFormMessage('results_error', pageText('wrapperr_api_error'), 'error');
                 return;
             }
             
             if(result.error) {
-                document.getElementById("results_error").textContent = result.error;
+                showFormMessage('results_error', result.error, 'error');
                 return;
             }
 
@@ -465,7 +458,7 @@ function get_functions_for_admin(wrappedData, versionResult) {
                 var result = JSON.parse(this.responseText);
             } catch(error) {
                 console.log('Failed to parse functions. Response: ' + this.responseText);
-                document.getElementById("results_error").innerHTML = 'Failed to load functions configuration.';
+                showFormMessage('results_error', pageText('wrapperr_api_error'), 'error');
                 return;
             }
             
@@ -480,7 +473,7 @@ function get_functions_for_admin(wrappedData, versionResult) {
                 results = wrappedData;
                 load_page(results);
             } else {
-                document.getElementById("results_error").textContent = result.error;
+                showFormMessage('results_error', result.error, 'error');
             }
         }
     };
@@ -493,7 +486,7 @@ function get_functions_for_admin(wrappedData, versionResult) {
 
 function delete_link_user() {
 
-    if(!confirm('Are you sure you want to delete this link?')) {
+    if(!confirm(pageText('wrapperr_share_link_delete_confirm'))) {
         return;
     }
 
@@ -512,10 +505,9 @@ function delete_link_user() {
             }
             
             if(!result.error) {
-                document.getElementById('share_wrapped_title_div').style.display = 'none';
-                document.getElementById('share_wrapped_div').style.display = 'none';
+                showShareLink('share_link', '');
             } else {
-                console.log(result.error);
+                showFormMessage('share_link_message', result.error, 'error');
             }
 
         }
@@ -536,37 +528,29 @@ function wrapperr_search_function(searchTitle) {
         html += '<input type="text" class="form-control" id="plex_identity" value="" autocomplete="on" required />';
     html += '</div>';
 
-    html += '<div class="form-group" id="search_wrapped_button">';
-        html += '<button class="form-control btn" name="search_wrapped_button" id="search_wrapped_button" style="opacity: 1;" data-action="search_wrapperr_no_auth">';
-            html += '<img src="assets/done.svg" class="btn_logo">';
-            html += '<p2 id="search_wrapped_button_text">Unwrap</p2>';
-        html += '</button>';
+    html += '<div class="form-group" id="search_wrapped_div">';
+        html += buttonHtml({label: pageText("wrapperr_unwrap"), icon: "done.svg", id: "search_wrapped_button", action: "search_wrapperr_no_auth"});
     html += '</div>';
 
-    html += '<div class="form-group" id="sign_out_div" style="display: none;">';
-        html += '<button class="form-control btn" name="plex_signout_button" id="plex_signout_button" data-action="sign_out">';
-            html += '<img src="assets/close.svg" class="btn_logo">';
-            html += '<p2 id="plex_signout_button_text">Sign Out</p2>';
-        html += '</button>';
+    html += '<div class="form-group" id="sign_out_div" hidden>';
+        html += buttonHtml({label: pageText("wrapperr_sign_out"), icon: "close.svg", id: "plex_signout_button", action: "sign_out"});
     html += '</div>';
 
     document.getElementById('search_wrapped_form').innerHTML = html;
-    document.getElementById('search_wrapped_form').style.display = 'block';
-    document.getElementById('plex_login_form').style.display = 'none';
+    document.getElementById('search_wrapped_form').hidden = false;
+    document.getElementById('plex_login_form').hidden = true;
 }
 
 function search_wrapperr_no_auth(){
 
     document.getElementById("search_wrapped_button").disabled = true;
-    document.getElementById("search_wrapped_button").style.opacity = '0.5';
-    document.getElementById('results_error').innerHTML = "";
+    showFormMessage('results_error', '');
 
     plex_identity = document.getElementById("plex_identity").value
 
     if(plex_identity == "") {
-        document.getElementById('results_error').innerHTML = 'You must provide a Plex username or email.';
+        showFormMessage('results_error', pageText('wrapperr_search_empty'), 'error');
         document.getElementById("search_wrapped_button").disabled = false;
-        document.getElementById("search_wrapped_button").style.opacity = '1';
         return;
     }
 
@@ -580,6 +564,5 @@ registerActions({
     search_wrapperr_no_auth: function() { search_wrapperr_no_auth(); },
     sign_out: function() { sign_out(); },
     pop_up_login: function() { pop_up_login(); },
-    open_link_user: function() { open_link_user(); },
     delete_link_user: function() { delete_link_user(); }
 });

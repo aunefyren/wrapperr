@@ -6,6 +6,8 @@ Wrapperr is a Go (Gin) web app that builds a "Spotify Wrapped"-style yearly summ
 
 **Read `CONTRIBUTING.md` before changing code.** It defines the target style (camelCase, shared functions, `snake_case` JSON tags kept as the API/config contract), encourages cleaning up code you touch, sets the Conventional Commit PR titles (`fix(auth): ...`, squash-merged), and lists the security rules that came out of past advisories.
 
+**Read `STYLE_GUIDE.md` before any UI work** (`web/`: markup, CSS, copy, icons). Every UI change either follows it or updates it in the same PR. Known deviations are tracked in `STYLE_CONFLICTS.md`: mark an entry **Solved** (keep it, with what was done) when you fix it, and add one when you find a new deviation you aren't fixing.
+
 ## Commands
 
 ```sh
@@ -67,6 +69,7 @@ Layering: `main.go` (flags, router, route groups) → `routes/` (thin Gin handle
 ### Front end
 - `main.go` serves `web/html/*.html` through `LoadHTMLGlob`, plus static assets. Everything is prefixed by `wrapperr_root` when set (reverse-proxy sub-path). The JS derives its API base from the page URL (`get_api_base_url`), so it works under a sub-path.
 - `web/js/index.js` handles the front page. It reads `/api/get/wrapperr-version` for mode, client key and the Plex URL override, then either shows the search box or does the Plex PIN popup flow (pins are created by the browser directly against plex.tv). `web/js/get_stats.js` renders the wrapped page from `/api/get/statistics`. Admin pages each have their own JS file sharing `adminFunctions.js`/`functions.js`.
+- Look and feel (palette tokens, type scale, layout, components, icon meanings, copy rules) are defined in `STYLE_GUIDE.md`. Check UI changes at desktop and mobile width with `docker-test/ui.sh`.
 - Much of the older JS builds HTML strings with `innerHTML`. Untrusted values (Tautulli/Plex data, config text) must go through `escapeHtml()` (`functions.js`) or `textContent`.
 - Every response carries a strict Content-Security-Policy (`middlewares/headers.go`, `script-src 'self'`), so inline `<script>` and `on*=` attributes do not run. Clickable elements use `data-action="name"` (forms `data-submit`) with arguments in `data-*`, and each page registers its handlers with `registerActions({...})` (`functions.js`). Shared admin page globals live in `adminGlobals.js`. No jQuery.
 

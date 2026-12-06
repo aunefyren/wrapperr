@@ -131,7 +131,7 @@ curl -s localhost:18281/__mock/canary-hits | jq length    # 0: the redirect was 
 Output goes to `data/screenshots/`:
 
 - `<name>.png`: full page (or viewport with `--no-full`).
-- `<name>-tiles/NN.png`: viewport-sized slices of tall pages, read top to bottom.
+- `<name>-tiles/NN.png`: viewport-sized slices of tall pages, read top to bottom. Each tile is taken after scrolling there, so the wrapped page's section colours show as a user sees them.
   The wrapped page is 10-20k px tall, so use these to actually read it.
 - `report.json`: per page, the URL, console errors, page errors, **dialogs**
   (an XSS payload that fires shows up here), and failed requests.

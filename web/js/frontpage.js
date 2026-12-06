@@ -50,16 +50,16 @@ document.onreadystatechange = function() {
                         // Load the wrapped page directly
                         document.getElementById('loading').style.display = "none";
                         document.getElementById('intro_text').innerHTML = '';
-                        document.getElementById('stats').innerHTML = '<img id="loading_icon" src="./assets/loading.gif" style="border-radius: 25px; background-color: white; padding: 1em;width: 4em; height: 4em; display:block; margin: auto;">';
+                        document.getElementById('stats').innerHTML = '<img id="loading_icon" class="spinner spinner-block" src="./assets/loading.gif" alt="Loading...">';
                         // Get functions first, then load the page
                         get_wrapper_version_for_admin(parsedData);
                         return;
                     } else {
-                        document.getElementById('results_error').innerHTML = "Wrapped data not found for user. Please try again from the admin pages.";
+                        showFormMessage('results_error', "Wrapped data not found for user. Please try again from the admin pages.", 'error');
                     }
                 } catch(error) {
                     console.log("Error loading viewWrappedAsUser data: " + error);
-                    document.getElementById('results_error').innerHTML = "Failed to load wrapped data.";
+                    showFormMessage('results_error', "Failed to load wrapped data.", 'error');
                 }
             }
 
@@ -68,7 +68,7 @@ document.onreadystatechange = function() {
                 document.getElementById('loading').style.display = "none";
                 link_mode = true;
                 document.getElementById('intro_text').innerHTML = '';
-                document.getElementById('stats').innerHTML = '<img id="loading_icon" src="./assets/loading.gif" style="border-radius: 25px; background-color: white; padding: 1em;width: 4em; height: 4em; display:block; margin: auto;">';
+                document.getElementById('stats').innerHTML = '<img id="loading_icon" class="spinner spinner-block" src="./assets/loading.gif" alt="Loading...">';
             }
 
             // Contact the Wrapperr API to get configuration details

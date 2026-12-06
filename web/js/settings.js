@@ -1,13 +1,7 @@
 function loadAdminPage() {
     topFunction();
 
-    var html = '<div class="form-group newline">';
-    html += `<button class="form-control btn" name="admin_menu_return_button" id="admin_menu_return_button" data-action="AdminPageRedirect"><img src="${root}/assets/trash.svg" class="btn_logo"></img><p2 id="admin_menu_return_button_text">Return</p2></button>`;
-    html += '</div>';
-
-    html += '<div class="form-group newline">';
-    html += '<hr>';
-    html += '</div>';
+    var html = adminPageHeaderHtml();
 
     html += '<form id="wrapperr_settings_form">'
 
@@ -81,7 +75,7 @@ function loadAdminPage() {
     html += '</div>';
 
     html += '<div class="form-group">';
-    html += '<label for="application_name_str" title="Title of application shown on the pages. Replaces Wrapperr.">Application Name: (Optional)</label>';
+    html += '<label for="application_name_str" title="Title of application shown on the pages. Replaces Wrapperr.">Application name: (Optional)</label>';
     html += '<input type="text" class="form-control" id="application_name_str" value="' + escapeHtml(application_name_str) + '" autocomplete="off" placeholder=""/><br>';
     html += '</div>';
 
@@ -91,7 +85,7 @@ function loadAdminPage() {
     html += '</div>';
 
     html += '<div class="form-group">';
-    html += '<label for="wrapperr_root" title="Subfolder for Wrapperr, no slashes needed at the beginning or end. It is the folder accessed after the main IP/domain. For example: \'mycooldomain.com/wrapperr\' would mean you enter \'wrapperr\' here.">Wrapperr URL Base: (Optional)</label>';
+    html += '<label for="wrapperr_root" title="Subfolder for Wrapperr, no slashes needed at the beginning or end. It is the folder accessed after the main IP/domain. For example: \'mycooldomain.com/wrapperr\' would mean you enter \'wrapperr\' here.">Wrapperr URL base: (Optional)</label>';
     html += '<input type="text" class="form-control" id="wrapperr_root" value="' + escapeHtml(wrapperr_root) + '" autocomplete="off" placeholder=""/><br>';
     html += '</div>';
 
@@ -122,7 +116,7 @@ function loadAdminPage() {
     html += '</div>';
 
     html += '<div class="form-group">';
-    html += '<label for="basic_auth" title="Use the browser\'s login prompt (HTTP Basic) for the admin login instead of the login form. MFA still applies.">Use Basic Auth:<br>';
+    html += '<label for="basic_auth" title="Use the browser\'s login prompt (HTTP Basic) for the admin login instead of the login form. MFA still applies.">Use HTTP Basic auth:<br>';
     html += '<input type="checkbox" class="form-control" id="basic_auth" ';
     if(basic_auth) {
         html += 'checked="' + basic_auth + '" ';
@@ -179,8 +173,10 @@ function loadAdminPage() {
     html += '<input type="checkbox" class="form-control" id="clear_poster_cache" checked /></label>';
     html += '</div>';
 
+    html += adminFormMessageHtml('settings_message');
+
     html += '<div class="form-group newline">';
-    html += `<button type="submit" class="form-control btn" data-action="set_wrapperr_settings_call" id="set_wrapperr_settings_form_button"><img src="${root}/assets/done.svg" class="btn_logo"></img><p2 id="set_wrapperr_settings_form_button_text">Save</p2></button>`;
+    html += buttonHtml({label: "Save", icon: "done.svg", id: "set_wrapperr_settings_form_button", action: "set_wrapperr_settings_call", type: "submit"});
     html += '</div>';
 
     html += '</form>';
@@ -199,7 +195,6 @@ function set_wrapperr_settings_call() {
     var wrapperr_root_original = wrapperr_root;
 
     document.getElementById("set_wrapperr_settings_form_button").disabled = true;
-    document.getElementById("set_wrapperr_settings_form_button").style.opacity = '0.5';
 
     wrapped_start = new Date(document.getElementById('wrapped_start').value);
     wrapped_end = new Date(document.getElementById('wrapped_end').value);
@@ -221,6 +216,7 @@ function set_wrapperr_settings_call() {
 
     if(wrapperr_root_original !== wrapperr_root) {
         if(!confirm("You have changed the Wrapperr root/base URL. Wrapperr will attempt to restart and the interface to access this webpage will change. If you are using an URL base you must use a trailing '/' at the end of your new URL.")){
+            setButtonEnabled("set_wrapperr_settings_form_button", true);
             return;
         }
     }
@@ -231,8 +227,7 @@ function set_wrapperr_settings_call() {
 
         if(wrapperr_root_last_char == "/" || wrapperr_root_first_char == "/") {
             document.getElementById("set_wrapperr_settings_form_button").disabled = false;
-            document.getElementById("set_wrapperr_settings_form_button").style.opacity = '1';
-            alert("No trailing or initial '/' needed for URL base.");
+            showFormMessage('settings_message', "No trailing or initial '/' needed for URL base.", 'error');
             document.getElementById('wrapperr_root').focus();
             return;
         }
@@ -240,32 +235,28 @@ function set_wrapperr_settings_call() {
 
     if(timezone === '') {
         document.getElementById("set_wrapperr_settings_form_button").disabled = false;
-        document.getElementById("set_wrapperr_settings_form_button").style.opacity = '1';
-        alert('Timezone is required for Wrapperr to function.');
+        showFormMessage('settings_message', 'Timezone is required for Wrapperr to function.', 'error');
         document.getElementById('timezone').focus();
         return;
     }
 
     if(wrapped_end < wrapped_start) {
         document.getElementById("set_wrapperr_settings_form_button").disabled = false;
-        document.getElementById("set_wrapperr_settings_form_button").style.opacity = '1';
-        alert('The wrapped end period must be later than the wrapped start period.');
+        showFormMessage('settings_message', 'The wrapped end period must be later than the wrapped start period.', 'error');
         document.getElementById('wrapped_end').focus();
         return;
     }
 
     if(wrapped_end === '') {
         document.getElementById("set_wrapperr_settings_form_button").disabled = false;
-        document.getElementById("set_wrapperr_settings_form_button").style.opacity = '1';
-        alert('Ending of wrapped period is required for Wrapperr to function.');
+        showFormMessage('settings_message', 'Ending of wrapped period is required for Wrapperr to function.', 'error');
         document.getElementById('wrapped_end').focus();
         return;
     }
 
     if(wrapped_start === '') {
         document.getElementById("set_wrapperr_settings_form_button").disabled = false;
-        document.getElementById("set_wrapperr_settings_form_button").style.opacity = '1';
-        alert('Start of wrapped period is required for Wrapperr to function.');
+        showFormMessage('settings_message', 'Start of wrapped period is required for Wrapperr to function.', 'error');
         document.getElementById('wrapped_start').focus();
         return;
     }
@@ -304,17 +295,15 @@ function set_wrapperr_settings_call() {
             try {
                 var result= JSON.parse(this.responseText);
             } catch(error) {
-                alert('Failed to parse API response.');
+                showFormMessage('settings_message', 'Failed to parse API response.', 'error');
                 console.log('Failed to parse API response. Response: ' + this.responseText);
                 document.getElementById("set_wrapperr_settings_form_button").disabled = false;
-                document.getElementById("set_wrapperr_settings_form_button").style.opacity = '1';
                 return;
             }
             
             if(result.error) {
-                alert(result.error);
+                showFormMessage('settings_message', result.error, 'error');
                 document.getElementById("set_wrapperr_settings_form_button").disabled = false;
-                document.getElementById("set_wrapperr_settings_form_button").style.opacity = '1';
             } else {
                 AdminPageRedirect();
             }
@@ -336,13 +325,13 @@ function getTimezones() {
             try {
                 var result= JSON.parse(this.responseText);
             } catch(error) {
-                alert('Failed to parse API response.');
+                showFormMessage('settings_message', 'Failed to parse API response.', 'error');
                 console.log('Failed to parse API response. Response: ' + this.responseText);
                 return;
             }
             
             if(result.error) {
-                alert(result.error);
+                showFormMessage('settings_message', result.error, 'error');
             } else {
                 placeTimezones(result.data);
             }

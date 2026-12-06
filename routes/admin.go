@@ -114,6 +114,14 @@ func ApiSetConfig(context *gin.Context) {
 			config.TautulliConfig = config_payload.TautulliConfig
 		case "wrapperr_customize":
 			config.WrapperrCustomize = config_payload.WrapperrCustomize
+			// An emptied page-text field goes back to its default now
+			// instead of staying blank until the next restart.
+			defaults, err := files.DefaultCustomize()
+			if err != nil {
+				log.Println("Cannot set new config. Failed to read the default config: " + err.Error())
+				return err
+			}
+			config.WrapperrCustomize.FillEmptyPageText(defaults)
 		case "wrapperr_data":
 			config.UseCache = config_payload.WrapperrData.UseCache
 			config.UseLogs = config_payload.WrapperrData.UseLogs

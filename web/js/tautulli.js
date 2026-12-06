@@ -3,13 +3,7 @@ function loadAdminPage() {
     topFunction();
 
     var html = '<div>';
-    html += '<div class="form-group newline">';
-    html += `<button class="form-control btn" name="admin_menu_return_button" id="admin_menu_return_button" data-action="AdminPageRedirect"><img src="${root}/assets/trash.svg" class="btn_logo"></img><p2 id="admin_menu_return_button_text">Return</p2></button>`;
-    html += '</div>';
-
-    html += '<div class="form-group newline">';
-    html += '<hr>';
-    html += '</div>';
+    html += adminPageHeaderHtml();
 
     html += '<form id="set_tautulli_form">'
 
@@ -17,12 +11,12 @@ function loadAdminPage() {
 
         if(tautulli.length > 1) {
             html += '<div class="form-group newline">';
-            html += `<button style="" type="button" class="form-control btn" id="remove_tautulli_${i}" data-action="remove_tautulli_server" data-index="${i}"><img src="${root}/assets/trash.svg" class="btn_logo"><p2 id="test_tautulli_text">Remove Tautulli server</p2></button>`;
+            html += buttonHtml({label: "Remove Tautulli server", icon: "trash.svg", id: "remove_tautulli_" + i, action: "remove_tautulli_server", type: "button", data: {index: i}});
             html += '</div>';
         }
 
         html += '<div class="form-group">';
-        html += '<label for="tautulli_name_' + i + '" title="Just what we shall name your server.">Tautulli Server name:</label>';
+        html += '<label for="tautulli_name_' + i + '" title="Just what we shall name your server.">Tautulli server name:</label>';
         html += '<input type="text" class="form-control" id="tautulli_name_' + i + '" value="' + escapeHtml(tautulli[i].tautulli_name) + '" autocomplete="off" required placeholder="" required /><br>';
         html += '</div>';
 
@@ -43,17 +37,17 @@ function loadAdminPage() {
         html += '</div>';
 
         html += '<div class="form-group">';
-        html += '<label for="tautulli_length_' + i + '" title="The max amount of entries Tautulli responds with during API calls. Typically doesn\'t need to be changed, but if you have more than 5000 entries in a day, they won\'t be loaded.">Tautlli item length:</label>';
+        html += '<label for="tautulli_length_' + i + '" title="The max amount of entries Tautulli responds with during API calls. Typically doesn\'t need to be changed, but if you have more than 5000 entries in a day, they won\'t be loaded.">Tautulli item length:</label>';
         html += '<input type="number" min="0" class="form-control" id="tautulli_length_' + i + '" value="' + escapeHtml(tautulli[i].tautulli_length) + '" autocomplete="off" placeholder="" required /><br>';
         html += '</div>';
 
         html += '<div class="form-group">';
-        html += '<label for="tautulli_root_' + i + '" title="Subfolder for Tautulli, no slashes needed at the beginning or end. It is the folder accessed after the main IP/domain. For example: \'tautulli.com/subfolder\' would mean you enter \'subfolder\' here.">Tautulli URL Base: (Optional)</label>';
+        html += '<label for="tautulli_root_' + i + '" title="Subfolder for Tautulli, no slashes needed at the beginning or end. It is the folder accessed after the main IP/domain. For example: \'tautulli.com/subfolder\' would mean you enter \'subfolder\' here.">Tautulli URL base: (Optional)</label>';
         html += '<input type="text" class="form-control" id="tautulli_root_' + i + '" value="' + escapeHtml(tautulli[i].tautulli_root) + '" autocomplete="off" placeholder=""/><br>';
         html += '</div>';
 
         html += '<div class="form-group">';
-        html += '<label for="tautulli_libraries_' + i + '" title="Comma separated list of ID\'s to use for statistics. If none are given, it will search all.">Library ID\'s to use: (Optional)</label>';
+        html += '<label for="tautulli_libraries_' + i + '" title="Comma separated list of ID\'s to use for statistics. If none are given, it will search all.">Library IDs to use: (Optional)</label>';
         html += '<input type="text" class="form-control" id="tautulli_libraries_' + i + '" value="' + escapeHtml(tautulli[i].tautulli_libraries) + '" autocomplete="off" placeholder=""/><br>';
         html += '</div>';
 
@@ -79,8 +73,9 @@ function loadAdminPage() {
         html += '</div>';
 
         html += '<div class="form-group newline">';
-        html += `<button style="background-color: lightgrey;" type="button" class="form-control btn" id="test_connection_${i}" data-action="test_tautulli_connection" data-index="${i}"><img src="${root}/assets/synchronize.svg" class="btn_logo"><p2 id="test_tautulli_text">Test Tautulli connection</p2></button>`;
+        html += buttonHtml({label: "Test Tautulli connection", icon: "synchronize.svg", id: "test_connection_" + i, action: "test_tautulli_connection", type: "button", className: "btn-neutral", data: {index: i}});
         html += '</div>';
+        html += adminFormMessageHtml('test_connection_' + i + '_message');
 
         html += '<div class="form-group newline">';
         html += '<hr>';
@@ -89,7 +84,7 @@ function loadAdminPage() {
     }
 
     html += '<div class="form-group newline">';
-    html += `<button style="" type="button" class="form-control btn" id="add_tautulli_server" data-action="additional_tautulli_server"><img src="${root}/assets/plus.svg" class="btn_logo"><p2 id="test_tautulli_text">Add Tautulli server</p2></button>`;
+    html += buttonHtml({label: "Add Tautulli server", icon: "plus.svg", id: "add_tautulli_server", action: "additional_tautulli_server", type: "button"});
     html += '</div>';
 
     html += '<div class="form-group newline">';
@@ -110,8 +105,10 @@ function loadAdminPage() {
     html += '<input type="checkbox" class="form-control" id="clear_poster_cache" checked /></label>';
     html += '</div>';
 
+    html += adminFormMessageHtml('tautulli_message');
+
     html += '<div class="form-group newline">';
-    html += `<button type="submit" class="form-control btn" data-action="set_tautulli_settings_call" id="set_tautulli_form_button"><img src="${root}/assets/done.svg" class="btn_logo"></img><p2 id="set_tautulli_form_button_text">Save</p2></button>`;
+    html += buttonHtml({label: "Save", icon: "done.svg", id: "set_tautulli_form_button", action: "set_tautulli_settings_call", type: "submit"});
     html += '</div>';
 
     html += '</form>';
@@ -177,7 +174,6 @@ function remove_tautulli_server(index) {
 function set_tautulli_settings_call(dont_call_api) {
 
     document.getElementById("set_tautulli_form_button").disabled = true;
-    document.getElementById("set_tautulli_form_button").style.opacity = '0.5';
 
     var tautulli_settings_array = []
 
@@ -201,40 +197,35 @@ function set_tautulli_settings_call(dont_call_api) {
 
         if(tautulli_apikey === '') {
             document.getElementById("set_tautulli_form_button").disabled = false;
-            document.getElementById("set_tautulli_form_button").style.opacity = '1';
-            alert('API key is required for Tautulli to function.');
+            showFormMessage('tautulli_message', 'API key is required for Tautulli to function.', 'error');
             document.getElementById('tautulli_apikey_' + i).focus();
             return;
         }
 
         if(tautulli_ip === '') {
             document.getElementById("set_tautulli_form_button").disabled = false;
-            document.getElementById("set_tautulli_form_button").style.opacity = '1';
-            alert('Tautulli IP is required for Tautulli to function.');
+            showFormMessage('tautulli_message', 'Tautulli IP is required for Tautulli to function.', 'error');
             document.getElementById('tautulli_ip_' + i).focus();
             return;
         }
 
         if(tautulli_name === '') {
             document.getElementById("set_tautulli_form_button").disabled = false;
-            document.getElementById("set_tautulli_form_button").style.opacity = '1';
-            alert('Tautulli server name is required for Tautulli to function.');
+            showFormMessage('tautulli_message', 'Tautulli server name is required for Tautulli to function.', 'error');
             document.getElementById('tautulli_name_' + i).focus();
             return;
         }
 
         if(tautulli_length == 0) {
             document.getElementById("set_tautulli_form_button").disabled = false;
-            document.getElementById("set_tautulli_form_button").style.opacity = '1';
-            alert('Tautulli item length is required for Tautulli to function.');
+            showFormMessage('tautulli_message', 'Tautulli item length is required for Tautulli to function.', 'error');
             document.getElementById('tautulli_length_' + i).focus();
             return;
         }
 
         if(tautulli_port == 0) {
             document.getElementById("set_tautulli_form_button").disabled = false;
-            document.getElementById("set_tautulli_form_button").style.opacity = '1';
-            alert('Tautulli port is required for Tautulli to function. Use 80 for HTTP, 443 for HTTPS.');
+            showFormMessage('tautulli_message', 'Tautulli port is required for Tautulli to function. Use 80 for HTTP, 443 for HTTPS.', 'error');
             document.getElementById('tautulli_port_' + i).focus();
             return;
         }
@@ -256,9 +247,8 @@ function set_tautulli_settings_call(dont_call_api) {
     }
 
     if(tautulli_settings_array.length < 1) {
-        alert("Failed to save Tautulli settings.")
+        showFormMessage('tautulli_message', "Failed to save Tautulli settings.", 'error');
         document.getElementById("set_tautulli_form_button").disabled = false;
-        document.getElementById("set_tautulli_form_button").style.opacity = '1';
         return
     }
 
@@ -271,9 +261,8 @@ function set_tautulli_settings_call(dont_call_api) {
             }
         }
         if(found_name) {
-            alert("Tautulli server names must be unique.")
+            showFormMessage('tautulli_message', "Tautulli server names must be unique.", 'error');
             document.getElementById("set_tautulli_form_button").disabled = false;
-            document.getElementById("set_tautulli_form_button").style.opacity = '1';
             return
         } else {
             name_array.push(tautulli_settings_array[i].tautulli_name)
@@ -312,17 +301,15 @@ function set_tautulli_settings_call_two(clear_cache, clear_poster_cache, tautull
             try {
                 var result= JSON.parse(this.responseText);
             } catch(error) {
-                alert('Failed to parse API response.');
+                showFormMessage('tautulli_message', 'Failed to parse API response.', 'error');
                 console.log('Failed to parse API response. Response: ' + this.responseText)
                 document.getElementById("set_tautulli_form_button").disabled = false;
-                document.getElementById("set_tautulli_form_button").style.opacity = '1';
                 return;
             }
             
             if(result.error) {
-                alert(result.error);
+                showFormMessage('tautulli_message', result.error, 'error');
                 document.getElementById("set_tautulli_form_button").disabled = false;
-                document.getElementById("set_tautulli_form_button").style.opacity = '1';
             } else {
                 AdminPageRedirect();
             }
@@ -336,12 +323,18 @@ function set_tautulli_settings_call_two(clear_cache, clear_poster_cache, tautull
     return;
 }
 
-function test_tautulli_connection(tautulli_id) {
-    document.getElementById("test_connection_" + tautulli_id).disabled = true;
-    document.getElementById("test_connection_" + tautulli_id).style.opacity = '0.5';
-
+// setTestResult colours the test button (STYLE_GUIDE.md §5.2) and shows the
+// reason under it. state: "neutral", "success" or "failure".
+function setTestResult(tautulli_id, state, text) {
     var button = document.getElementById('test_connection_' + tautulli_id);
-    button.style.backgroundColor = 'lightgrey';
+    button.classList.remove('btn-neutral', 'btn-success', 'btn-failure');
+    button.classList.add('btn-' + state);
+    showFormMessage('test_connection_' + tautulli_id + '_message', text || '', state === 'failure' ? 'error' : 'success');
+}
+
+function test_tautulli_connection(tautulli_id) {
+    setButtonEnabled("test_connection_" + tautulli_id, false);
+    setTestResult(tautulli_id, 'neutral', '');
 
     https_temp = document.getElementById('tautulli_https_' + tautulli_id).checked;
     ip_temp = document.getElementById('tautulli_ip_' + tautulli_id).value;
@@ -356,33 +349,21 @@ function test_tautulli_connection(tautulli_id) {
     var xhttp = new XMLHttpRequest();
     xhttp.onreadystatechange = function() {
         if (this.readyState == 4) {
+            setButtonEnabled("test_connection_" + tautulli_id, true);
             try {
                 var result= JSON.parse(this.responseText);
             } catch(error) {
                 console.log('Failed to parse API response. Response: ' + this.responseText)
-                alert('Failed to parse API response.');
-                button.style.backgroundColor = 'var(--red)';
-                document.getElementById("test_connection_" + tautulli_id).disabled = false;
-                document.getElementById("test_connection_" + tautulli_id).style.opacity = '1';
+                setTestResult(tautulli_id, 'failure', "The API response could not be read.");
                 return;
             }
 
             if(result.error) {
-                button.style.backgroundColor = 'var(--red)';
-                document.getElementById("test_connection_" + tautulli_id).disabled = false;
-                document.getElementById("test_connection_" + tautulli_id).style.opacity = '1';
-                alert(result.error);
-                return
-            }
-
-            if(result.data) {
-                button.style.backgroundColor = 'var(--green)';
-                document.getElementById("test_connection_" + tautulli_id).disabled = false;
-                document.getElementById("test_connection_" + tautulli_id).style.opacity = '1';
+                setTestResult(tautulli_id, 'failure', result.error);
+            } else if(result.data) {
+                setTestResult(tautulli_id, 'success', 'Connected to Tautulli.');
             } else {
-                button.style.backgroundColor = 'var(--red)';
-                document.getElementById("test_connection_" + tautulli_id).disabled = false;
-                document.getElementById("test_connection_" + tautulli_id).style.opacity = '1';
+                setTestResult(tautulli_id, 'failure', 'Could not connect to Tautulli. Check the IP, port, URL base, HTTPS setting and API key.');
             }
         }
     };

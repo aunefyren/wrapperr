@@ -148,7 +148,13 @@ async function scrollThrough(page) {
 // Full-page shots of the wrapped page run to 10-20k px, which is unreadable
 // once an image viewer (or a model) scales it down. Tall pages therefore also
 // get viewport-sized tiles in <name>-tiles/NN.png, read top to bottom.
+// Each tile is taken after really scrolling there, so scroll-driven styling
+// (the wrapped page's section background colours) shows as a user sees it.
+// The last tile is aligned to the bottom of the page, so it can overlap the one
+// before it.
 const MAX_TILES = 40;
+// The wrapped page fades its background over 1s when the section changes.
+const SCROLL_SETTLE_MS = 1100;
 
 async function capture(page, entry, opts) {
   const file = path.join(OUT, `${entry.name}.png`);
@@ -166,11 +172,15 @@ async function capture(page, entry, opts) {
   if (total <= height * 1.5) return;
   fs.mkdirSync(tileDir, { recursive: true });
   entry.tiles = [];
+  const scrollStyled = await page.evaluate(() => /(^| )color-/.test(document.body.className));
   for (let i = 0, y = 0; y < total && i < MAX_TILES; i++, y += height) {
     const name = `${String(i + 1).padStart(2, "0")}.png`;
-    await page.screenshot({ path: path.join(tileDir, name), fullPage: true, clip: { x: 0, y, width, height: Math.min(height, total - y) } });
+    await page.evaluate((top) => window.scrollTo(0, top), y);
+    await page.waitForTimeout(scrollStyled ? SCROLL_SETTLE_MS : 150);
+    await page.screenshot({ path: path.join(tileDir, name) });
     entry.tiles.push(`data/screenshots/${entry.name}-tiles/${name}`);
   }
+  await page.evaluate(() => window.scrollTo(0, 0));
 }
 
 async function run(browser, name, opts, fn) {

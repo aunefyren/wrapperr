@@ -1,12 +1,6 @@
 function loadAdminPage() {
 
-    var html = '<div class="form-group newline">';
-    html += `<button class="form-control btn" name="admin_menu_return_button" id="admin_menu_return_button" data-action="AdminPageRedirect"><img src="${root}/assets/trash.svg" class="btn_logo"></img><p2 id="admin_menu_return_button_text">Return</p2></button>`;
-    html += '</div>';
-
-    html += '<div class="form-group newline">';
-    html += '<hr>';
-    html += '</div>';
+    var html = adminPageHeaderHtml();
 
     html += `
         <form id='stats_form' class='form' action="" method="post">
@@ -22,13 +16,13 @@ function loadAdminPage() {
             </div>
 
             <div id="cache">
-                <div id="log_results" style="max-height: 15em; overflow-y: scroll;">
-                    <table class='log-table'>
-                        <tbody id="log_results_body"> 
+                <div id="log_results" class="table-scroll">
+                    <table class='data-table log-table'>
+                        <tbody id="log_results_body">
                             <tr>
-                                <th class='log-th' style='width: 15%'>Date</th>
-                                <th class='log-th' style='width: 15%'>Time</th>
-                                <th class='log-th' style='width: 70%'>Message</th>
+                                <th>Date</th>
+                                <th>Time</th>
+                                <th>Message</th>
                             </tr>
                         </tbody>
                     </table>
@@ -36,8 +30,10 @@ function loadAdminPage() {
             </div>
 
             <div class="form-group newline">
-                <button class="form-control btn" name="log_button" id="log_button" data-action="get_log" style="opacity: 0.5;" disabled><img src="${root}/assets/synchronize.svg" class="btn_logo"></img><p2 id="cache_button_text">Refresh</p2></button>
+                ` + buttonHtml({label: "Refresh", icon: "synchronize.svg", id: "log_button", action: "get_log", disabled: true}) + `
             </div>
+
+            ` + adminFormMessageHtml('log_message') + `
 
         </form>
     `;
@@ -50,7 +46,6 @@ function loadAdminPage() {
 function get_log() {
 
     document.getElementById("log_button").disabled = true;
-    document.getElementById("log_button").style.opacity = '0.5';
 
     log_data_form = {};
     var log_data_data = JSON.stringify(log_form);
@@ -61,20 +56,17 @@ function get_log() {
 			try {
                 var result= JSON.parse(this.responseText);
             } catch(error) {
-                alert('Failed to parse API response.');
+                showFormMessage('log_message', 'Failed to parse API response.', 'error');
                 console.log('Failed to parse API response. Error: ' + this.responseText);
                 document.getElementById("log_button").disabled = false;
-                document.getElementById("log_button").style.opacity = '1';
                 return;
             }
 
             if(result.error) {
                 document.getElementById("log_button").disabled = false;
-                document.getElementById("log_button").style.opacity = '1';
-                alert(result.error);
+                showFormMessage('log_message', result.error, 'error');
             } else {
                 document.getElementById("log_button").disabled = false;
-                document.getElementById("log_button").style.opacity = '1';
                 log_form(result.data, result.limit);
             }
         }
@@ -91,9 +83,9 @@ function log_form(log_lines_array, limit) {
 
     var log_table = `
     <tr>
-        <th class='log-th' style='width: 15%'>Date</th>
-        <th class='log-th' style='width: 15%'>Time</th>
-        <th class='log-th' style='width: 70%'>Message</th>
+        <th>Date</th>
+        <th>Time</th>
+        <th>Message</th>
     </tr>
     `;
 
@@ -105,12 +97,10 @@ function log_form(log_lines_array, limit) {
     log_lines_array = log_lines_array || [];
     for(var index = 0; index < log_lines_array.length; index++) {
         var tablerow = document.createElement('tr');
-        tablerow.className = 'cacher-tr';
 
         var cells = [log_lines_array[index].date, log_lines_array[index].time, log_lines_array[index].message];
         for(var cell_index = 0; cell_index < cells.length; cell_index++) {
             var cell = document.createElement('td');
-            cell.className = 'cacher-td';
             cell.textContent = cells[cell_index];
             tablerow.appendChild(cell);
         }

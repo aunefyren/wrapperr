@@ -1,3 +1,29 @@
+// adminPageHeaderHtml is the top of every admin sub-page (STYLE_GUIDE.md §4.2):
+// the Return button, then a rule.
+function adminPageHeaderHtml() {
+    var html = '<div class="form-group newline">';
+    html += buttonHtml({label: "Return", icon: "restart.svg", id: "admin_menu_return_button", action: "AdminPageRedirect"});
+    html += '</div>';
+    html += '<div class="form-group newline"><hr></div>';
+    return html;
+}
+
+// adminFormMessageHtml is the result line above a page's primary button (§7).
+function adminFormMessageHtml(id) {
+    return '<div class="form-group newline"><div class="form-message" id="' + id + '"></div></div>';
+}
+
+// showAdminPageError replaces the page body with an error and a Reload button,
+// for failures that leave nothing to work with (§7).
+function showAdminPageError(text) {
+    var html = '<div class="form-group newline"><div class="form-message" id="admin_page_error"></div></div>';
+    html += '<div class="form-group newline">';
+    html += buttonHtml({label: "Reload", icon: "synchronize.svg", id: "admin_page_reload", action: "reload_page"});
+    html += '</div>';
+    document.getElementById("setup").innerHTML = html;
+    showFormMessage("admin_page_error", text, "error");
+}
+
 function topFunction() {
   document.body.scrollTop = 0; // For Safari
   document.documentElement.scrollTop = 0; // For Chrome, Firefox, IE and Opera
@@ -12,7 +38,7 @@ function get_wrapper_version() {
                 var result= JSON.parse(this.responseText);
             } catch(error) {
                 console.log('Failed to parse Wrapperr version. Response: ' + this.responseText)
-                alert("Failed to parse API response");
+                showAdminPageError("The API response could not be read. Check that Wrapperr is running, then reload.");
                 return;
             }
             
@@ -140,13 +166,12 @@ function get_config() {
                 var result = JSON.parse(this.responseText);
             }
             catch {
-                alert("Failed to parse API response.");
+                showAdminPageError("The API response could not be read. Check that Wrapperr is running, then reload.");
                 return;
             }
 			
             if(result.error) {
-                alert(result.error);
-                location.reload();
+                showAdminPageError(result.error);
             } else {
                 tautulli = result.data.tautulli_config;
 
@@ -301,6 +326,10 @@ function get_config() {
                 wrapperr_second_plural = result.data.wrapperr_customize.wrapperr_second_plural;
                 wrapperr_sort_plays = result.data.wrapperr_customize.wrapperr_sort_plays;
                 wrapperr_sort_duration = result.data.wrapperr_customize.wrapperr_sort_duration;
+                page_text = {};
+                Object.keys(pageTextDefaults).forEach(function(key) {
+                    page_text[key] = result.data.wrapperr_customize[key] || pageTextDefaults[key];
+                });
 
                 username = result.username;
 

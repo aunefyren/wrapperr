@@ -8,9 +8,11 @@
     --green: #43AA8B;
     --cadetblue: #4D908E;
     --queenblue: #577590;
+    --lightblue: #71d2fc;
     --blue: #277DA1;
     --white: #f1f1f1;
     --black: #181818;
+    --grey: #d3d3d3;
     --charcoal: #414141;
     --charcoal-accent-red: 65;
     --charcoal-accent-green: 65;
@@ -30,7 +32,7 @@ body {
   margin: 0;
   height: 100%;
   width: 100%;
-  font-family: 'Roboto', serif;
+  font-family: 'Roboto', sans-serif;
   font-weight: normal;
   background-color: var(--black);
   box-sizing: border-box;
@@ -78,7 +80,7 @@ h3{
     text-shadow: 1px 1px 2px #555;
     line-height: 110%;
     text-align: center;
-    font-family: 'Roboto', serif;
+    font-family: 'Roboto', sans-serif;
     font-size: 1.5em;
     text-overflow: clip;
     margin: 0.5em;
@@ -100,12 +102,6 @@ p{
     margin: 0;
 }
 
-p2{
-  font-size: 1em;
-  color: var(--black);
-  text-align: center;
-  margin: 0;
-}
 
 a {
     color: inherit;
@@ -116,13 +112,6 @@ img {
     max-width: 100%;
 }
 
-.tittel {
-  padding-top: 10em;
-  width: 100%;
-  margin: auto;
-  display: inline-block;
-  text-overflow: clip;
-}
 
 .content {
   width: 100%;
@@ -171,30 +160,8 @@ img {
     align-items: flex-start;
 }
 
-.load_top_10 {
-    width: 30em;
-    display: inline-block;
-    margin: auto;
-    max-width: 90%;
-    margin-bottom: 2.5em;
-    margin-top: 2.5em;
-}
 
-.tekst {
-  padding: 1em;
-  height: 14em;
-  float: left;
-  display: inline-block;
-  top: 0;
-}
 
-.status_tekst {
-  padding: 1em;
-  height: 12em;
-  float: left;
-  display: inline-block;
-  top: 0;
-}
 
 .stats_tekst {
   padding: 1em;
@@ -210,20 +177,10 @@ img {
     background-color: var(--yellow);
     border-radius: 0.5em;
     color: var(--black);
-	  font-size: 0.75em;
+    font-size: 0.75em;
 }
 
-.boks-knapp {
-  height: 5em;
-  width: 100% !important;
-  display: inline-block;
-  float: left;
-}
 
-.server:hover {
-  background-color: var(--white);
-  border-radius: 0.5em;
-}
 
 .status {
   display: inline-block;
@@ -253,46 +210,14 @@ img {
     padding: 0.5em;
 }
 
-.button {
-  padding: 0.5em;
-  margin: 0.5em;
-  font-family: 'Roboto', serif;
-  font-size: 1.25em;
-  background-color: var(--yellow);
-  box-shadow: 0 2px 2px 0 rgba(0,0,0,0.14), 0 1px 5px 0 rgba(0,0,0,0.12), 0 3px 1px -2px rgba(0,0,0,0.2);
-  align-self: center;
-  color: var(--white);
-  padding: 1em;
-}
 
 .form {
-  font-family: 'Roboto', serif;
+  font-family: 'Roboto', sans-serif;
   font-size: 1em;
   margin: 0;
 }
 
-.form_button {
-  font-family: 'Roboto', serif;
-  text-align: center;
-  background-color: var(--yellow);
-  color: var(--white);
-  border: 0;
-  box-shadow: 0 2px 2px 0 rgba(0,0,0,0.14), 0 1px 5px 0 rgba(0,0,0,0.12), 0 3px 1px -2px rgba(0,0,0,0.2);
-  padding: 0.5em;
-  font-size: 1em;
-  margin: 0.5em;
-}
 
-.form_input {
-  font-family: 'Roboto', serif;
-  font-size: 1em;
-  width: 90%;
-  margin: 0.5em;
-  text-align: center;
-  border-radius: 0.5em;
-  border: none;
-  height: 2em;
-}
 
 .item:hover {
   background-color: var(--black) !important;
@@ -318,40 +243,27 @@ img {
   overflow: hidden;
 }
 
-.item-expandable {
-  max-height: 1.25em;
-  overflow-y: hidden;
+
+/* Medal rows of a leaderboard of people (STYLE_GUIDE.md §5.9). Black text:
+   white on these colours is unreadable. */
+.gold, .silver, .bronze {
+    border-radius: 0.5em;
+    color: var(--black);
+    text-shadow: none;
 }
 
 .gold {
     background-color: #d4af37;
-    border-radius: 0.5em;
 }
 
 .silver {
-    background-color: #C0C0C0	;
-    border-radius: 0.5em;
+    background-color: #C0C0C0;
 }
 
 .bronze {
     background-color: #cd7f32;
-    border-radius: 0.5em;
 }
 
-.list {
-  display: inline-block;
-  margin: 1em;
-  box-shadow: 0 2px 2px 0 rgba(0, 0, 0, 0.2), 0 1px 1px 0 rgba(0, 0, 0, 0.19);
-  background-color: var(--white);
-  border-radius: 0.5em;
-  padding: 0.5em;
-  text-align: left;
-  width: 10em;
-  text-overflow: ellipsis;
-  overflow: hidden;
-  top: 0;
-  margin-top: 0;
-}
 
 .number {
   text-align: left;
@@ -360,13 +272,6 @@ img {
   vertical-align: top;
 }
 
-.info {
-  text-align: left;
-  margin: 0.1em;
-  display: inline-block;
-  width: 6em;
-  vertical-align: top;
-}
 
 .name {
   text-align: right;
@@ -376,9 +281,6 @@ img {
   vertical-align: top;
 }
 
-.you {
-    text-decoration: underline;
-}
 
 .movie_name {
   text-align: right;
@@ -389,22 +291,7 @@ img {
   vertical-align: top;
 }
 
-.info_name {
-  text-align: right;
-  display: inline-block;
-  margin: 0.1em;
-  text-overflow: ellipsis;
-  overflow: hidden;
-  vertical-align: top;
-}
 
-.server {
-  width: 10em !important;
-  display: inline-block;
-  margin: auto;
-  text-align: left;
-  padding: 0.5em;
-}
 
 .form-control {
     font-size: 1em;
@@ -476,21 +363,6 @@ input[type="checkbox" i] {
   border-radius: 0.5em;
 }
 
-.sign_out {
-  display: flex;
-  flex-direction: row;
-  flex-wrap: nowrap;
-  align-content: center;
-  justify-content: flex-start;
-  align-items: center;
-  background-color: var(--yellow);
-  border: none;
-  cursor: pointer;
-  border-radius: 0.5em;
-  font-family: 'Roboto', serif;
-  padding: 0.25em 0.5em;
-  margin: auto;
-}
 
 .btn_logo {
   width: 1em;
@@ -575,29 +447,7 @@ hr {
   cursor: text;
 }
 
-#share_wrapped_delete {
-  padding: 0 0 0 0.25em;
-  background: none;
-  border-radius: 0.5em;
-  overflow: auto;
-  font-size: 0.8em;
-  width: 10%;
-  box-sizing: border-box;
-  height: 1.5em;
-  cursor: pointer;
-}
 
-#share_wrapped_copy {
-  padding: 0 0 0 0.5em;
-  background: none;
-  border-radius: 0.5em;
-  overflow: auto;
-  font-size: 0.8em;
-  width: 10%;
-  box-sizing: border-box;
-  height: 1.5em;
-  cursor: pointer;
-}
 
 /* Loading section */
 #loading {
@@ -682,4 +532,352 @@ hr {
 
 .stats-list .item .movie_name {
     flex: 1;
+}
+/* --- Components shared with admin.css (STYLE_GUIDE.md §5) --------------- */
+
+[hidden] {
+    display: none !important;
+}
+
+/* Button label (§5.2). */
+.btn-label {
+    font-size: 1em;
+    color: var(--black);
+    text-align: center;
+    margin: 0;
+}
+
+.btn:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+/* Compact button: the sort toggle above a top list. */
+.btn-compact {
+    margin: 0.5em auto;
+    width: fit-content;
+}
+
+/* Icon-only button (§5.2): share-link actions. */
+.icon-btn {
+    background: none;
+    border: none;
+    padding: 0.25em;
+    margin: 0 0 0 0.25em;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 0.5em;
+}
+
+.icon-btn img {
+    width: 1.25em;
+    height: 1.25em;
+}
+
+/* Result next to a form (§7). Hidden while empty. */
+.form-message {
+    display: inline-block;
+    max-width: 25em;
+    margin: 0.5em auto;
+    padding: 0.5em 0.75em;
+    border-radius: 0.5em;
+    background-color: var(--white);
+    color: var(--black);
+    text-shadow: none;
+    font-size: 1rem;
+    text-align: center;
+}
+
+.form-message:empty {
+    display: none;
+}
+
+.form-message-error {
+    border-left: 0.3em solid var(--red);
+}
+
+.form-message-success {
+    border-left: 0.3em solid var(--green);
+}
+
+/* Loading spinner (§5.11). */
+.spinner {
+    border-radius: 1.5em;
+    background-color: var(--white);
+    padding: 1em;
+    width: 4em;
+    height: 4em;
+}
+
+#loading_icon {
+    display: none;
+    margin: 1em 0 0 0;
+}
+
+#results_error_loading_screen {
+    color: var(--white);
+}
+
+/* Footer links (§5.12). */
+.footer-link {
+    color: var(--white);
+    font-weight: normal;
+    font-size: 0.75em;
+    text-decoration: none;
+}
+
+/* --- Front page ----------------------------------------------------------- */
+
+.front-column {
+    float: none;
+    display: block;
+    margin-top: 0;
+    padding-top: 0;
+}
+
+.front-column-top {
+    padding: 0;
+    margin: 1em 0 0 0;
+}
+
+.front-gift {
+    display: inline-block;
+    cursor: pointer;
+}
+
+.front-gift img {
+    width: 12.5em;
+    display: block;
+}
+
+#intro_text {
+    height: auto;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.boks3-flush {
+    padding: 0;
+}
+
+/* --- Share link (§5.13) --------------------------------------------------- */
+
+.share-link-title {
+    margin: 0;
+}
+
+.share-link-heading {
+    margin: 0;
+}
+
+.share-link {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin: 0 0 0.5em 0;
+    padding: 0.5em;
+}
+
+.share-link-bar {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    max-width: 30em;
+    box-sizing: border-box;
+    padding: 0.25em;
+    border-radius: 0.5em;
+    background-color: var(--white);
+}
+
+.share-link-bar .share_wrapped_url {
+    flex: 1;
+    width: auto;
+}
+
+/* --- Wrapped page sections (§4.1) ----------------------------------------- */
+
+/* A section of the wrapped page. The big padding is on purpose: one section
+   fills the screen at a time while the background changes colour. */
+.section {
+    width: 100%;
+    height: auto;
+    padding: 25em 0;
+}
+
+/* Intro and outro: illustration left, text right. */
+.section-bookend {
+    padding: 15em 0;
+}
+
+.bookend-text {
+    margin: auto 0;
+}
+
+.section-actions {
+    margin-top: 5em;
+}
+
+.boks2-flush {
+    padding: 0;
+}
+
+/* Panel for one fact: sentence, image, follow-up line (§5.10). */
+.fact-panel {
+    padding: 1em;
+    min-width: 15em;
+}
+
+/* Illustrations (§5.10). */
+.illustration {
+    display: block;
+    margin: 0 auto;
+    width: 15em;
+    max-width: 100%;
+}
+
+.illustration-spaced {
+    margin: 1em auto;
+}
+
+.illustration-full {
+    width: 100%;
+}
+
+.illustration-bored {
+    width: 10em;
+    height: 10em;
+    margin: 1em auto;
+}
+
+/* A number to stress inside a bold sentence ("You are 34 years old"). */
+.stat-emphasis {
+    font-size: 1.2em;
+}
+
+/* --- Decade chart (§2.1) ---------------------------------------------------
+   Bar heights and colours are set per bar from the data. */
+
+.decade-chart {
+    margin: 2em auto;
+    max-width: 600px;
+}
+
+.decade-chart-title {
+    text-align: center;
+    margin-bottom: 0.5em;
+    font-size: 0.9em;
+    opacity: 0.8;
+}
+
+.decade-chart-frame {
+    position: relative;
+    background: rgba(0, 0, 0, 0.2);
+    padding: 1em 1em 1.5em 1em;
+    border-radius: 0.5em;
+    height: 120px;
+}
+
+.decade-chart-bars {
+    display: flex;
+    align-items: flex-end;
+    height: 100%;
+    gap: 1px;
+    position: relative;
+}
+
+.decade-chart-bar {
+    flex: 1;
+    border-radius: 2px 2px 0 0;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    position: relative;
+}
+
+.decade-chart .tooltip {
+    display: none;
+    position: absolute;
+    bottom: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(0, 0, 0, 0.9);
+    color: var(--white);
+    padding: 6px 10px;
+    border-radius: 0.5em;
+    white-space: nowrap;
+    font-size: 0.8em;
+    margin-bottom: 5px;
+    z-index: 1000;
+    pointer-events: none;
+}
+
+.decade-chart .tooltip-visible {
+    display: block;
+}
+
+.tooltip-year {
+    font-weight: bold;
+}
+
+.tooltip-value {
+    font-size: 0.9em;
+    opacity: 0.9;
+}
+
+.tooltip-empty {
+    font-size: 0.9em;
+    opacity: 0.6;
+    font-style: italic;
+}
+
+.tooltip-pointer {
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 0;
+    height: 0;
+    border-left: 5px solid transparent;
+    border-right: 5px solid transparent;
+    border-top: 5px solid rgba(0, 0, 0, 0.9);
+}
+
+.decade-chart-axis {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 8px;
+    font-size: 0.7em;
+    opacity: 0.6;
+}
+
+.decade-chart-legend {
+    margin-top: 0.8em;
+    font-size: 0.7em;
+    opacity: 0.7;
+    text-align: center;
+}
+
+.decade-chart-legend span {
+    color: rgba(255, 200, 50, 1);
+}
+
+/* --- Reduced motion (§8) -------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+    .snowflakes {
+        display: none !important;
+    }
+
+    *, *::before, *::after {
+        transition-duration: 0s !important;
+        animation-duration: 0s !important;
+    }
+}
+
+#loading_icon.spinner-block {
+    display: block;
+    margin: auto;
 }

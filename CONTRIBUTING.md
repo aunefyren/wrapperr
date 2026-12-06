@@ -92,6 +92,12 @@ must be LF, because they run inside Linux containers.
 ### Front end (`web/`)
 
 - Vanilla JS and HTML templates, no build step. Keep it that way unless agreed otherwise.
+- **Follow [`STYLE_GUIDE.md`](STYLE_GUIDE.md)** for anything visible: colours
+  (tokens only), type, layout, components, icons and wording. If a change
+  needs something the guide doesn't cover, or deliberately departs from it,
+  update the guide in the same PR. Known deviations are listed in
+  [`STYLE_CONFLICTS.md`](STYLE_CONFLICTS.md). When you fix one, mark it
+  solved there instead of deleting it.
 - **Never put untrusted data into `innerHTML`.** Use `textContent`, or
   `escapeHtml()` (`web/js/functions.js`) when building markup. Untrusted means
   anything from Tautulli, Plex, users or config text. Much of the older code
@@ -106,7 +112,7 @@ must be LF, because they run inside Linux containers.
   or send the token; same-origin requests carry the cookie by themselves.
 - `camelCase` for new functions and variables (older code uses `snake_case`).
 - Shared helpers go in `web/js/functions.js` instead of being copied between pages.
-- After UI changes, check them with `docker-test/ui.sh check` and look at the screenshots.
+- After UI changes, check them with `docker-test/ui.sh check` and look at the screenshots, at desktop and mobile width (`--mobile`).
 
 ### Shell and Docker
 

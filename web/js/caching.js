@@ -1,12 +1,6 @@
 function loadAdminPage() {
 
-    var html = '<div class="form-group newline">';
-    html += `<button class="form-control btn" name="admin_menu_return_button" id="admin_menu_return_button" data-action="AdminPageRedirect"><img src="${root}/assets/trash.svg" class="btn_logo"></img><p2 id="admin_menu_return_button_text">Return</p2></button>`;
-    html += '</div>';
-
-    html += '<div class="form-group newline">';
-    html += '<hr>';
-    html += '</div>';
+    var html = adminPageHeaderHtml();
 
     var min_day_length = 1;
     if(tautulli.length > 1) {
@@ -21,7 +15,7 @@ function loadAdminPage() {
 			</h3>
 
 			<div class="form_hidden" id="caching_desc">
-				<p style="font-size:1em;">
+				<p>
 					When you configured a wrapped period, you set the number of days to process. Each unique day in that period is a new API request to Tautulli, which holds the data which needs processing. 
 					<br>
 					<br>
@@ -35,7 +29,7 @@ function loadAdminPage() {
 			</div>
 
 			<div class="form-group newline">
-				<button class="form-control btn" name="get_user_show_stats_custom_button" id="get_user_show_stats_custom_button" data-action="toggle_hidden_form" data-target="caching_desc"><img src="${root}/assets/about.svg" class="btn_logo"></img><p2 id="get_user_show_stats_custom_button_text">Info</p2></button>
+				` + buttonHtml({label: "Info", icon: "about.svg", id: "caching_info_button", action: "toggle_hidden_form", data: {target: "caching_desc"}}) + `
 			</div>
 		</div>
 			
@@ -49,8 +43,10 @@ function loadAdminPage() {
             </div>
 
             <div class="form-group newline">
-                <button class="form-control btn" type="submit" name="cache_button" id="cache_button"><img src="${root}/assets/download.svg" class="btn_logo"></img><p2 id="cache_button_text">Cache</p2></button>
+                ` + buttonHtml({label: "Cache", icon: "download.svg", id: "cache_button", type: "submit"}) + `
             </div>
+
+            ` + adminFormMessageHtml('cache_message') + `
 
             <div id="cache"></div>
 
@@ -60,20 +56,18 @@ function loadAdminPage() {
     document.getElementById("setup").innerHTML = html;
 }
 
-function add_to_cache_log(log_message, state, color) {
+// add_to_cache_log adds a line to the caching log. state: "error", "success"
+// or "" for a plain line.
+function add_to_cache_log(log_message, state) {
     var today = new Date();
     var time = pad_number(today.getHours(), 2) + ":" + pad_number(today.getMinutes(), 2) + ":" + pad_number(today.getSeconds(), 2);
 
-    if(state) {
-        style = 'color:' + color + ';';
-    } else {
-        style = '';
-    }
+    var lineClass = state ? " class='cache-line-" + state + "'" : "";
 
     var tablerow = `
-    <tr class='cacher-tr'>
-        <td class='cacher-td'>` + time + `</td>
-        <td class='cacher-td' style='` + style + `'>` + log_message + `</td>
+    <tr>
+        <td>` + time + `</td>
+        <td` + lineClass + `>` + escapeHtml(log_message) + `</td>
     </tr>
     `;
 
@@ -89,20 +83,20 @@ function cache_initiate() {
         <form id='stats_form' class='form' action="" method="post">
 
             <div class='form-group newline'>
-                <img id="loading_icon" src="${root}/assets/loading.gif" style="border-radius: 25px; background-color: white; padding: 1em; width: 4em; height: 4em; display: inline;">
+                <img id="loading_icon" class="spinner" src="${root}/assets/loading.gif" alt="Caching...">
             </div>
 
             <h3>Caching log:</h3>
 
-            <div id="cache_results" style="max-height: 15em; overflow-y: scroll;">
-                <table class='cacher-table'>
-                    <tbody id="cache_results_body"> 
+            <div id="cache_results" class="table-scroll">
+                <table class='data-table cacher-table'>
+                    <tbody id="cache_results_body">
                         <tr>
-                            <th class='cacher-th' style='width: 25%'>Time</th>
-                            <th class='cacher-th' style='width: 75%'>Message</th>
+                            <th>Time</th>
+                            <th>Message</th>
                         </tr>
                     </tbody>
-                </table
+                </table>
             </div>
 
 
@@ -119,21 +113,19 @@ function cache_initiate() {
 function cache_log(days, result, complete) {
 
     if(result) {
-        add_to_cache_log('Completed caching with a maximum of ' + days + ' days.', false, '');
+        add_to_cache_log('Completed caching with a maximum of ' + days + ' days.', '');
     } else {
-        add_to_cache_log('Error caching ' + days + ' days. Stopping.', true, 'var(--red)');
+        add_to_cache_log('Error caching ' + days + ' days. Stopping.', 'error');
 		document.getElementById('loading_icon').style.display = "none";
         document.getElementById("cache_button").disabled = false;
-        document.getElementById("cache_button").style.opacity = '1';
     }
 	
 	if(complete) {
-		add_to_cache_log('Finished caching request.', true, 'var(--green)');
+		add_to_cache_log('Finished caching request.', 'success');
 		document.getElementById('loading_icon').style.display = "none";
         document.getElementById("cache_button").disabled = false;
-        document.getElementById("cache_button").style.opacity = '1';
 	} else {
-		add_to_cache_log('Requesting new cache from Wrapperr. Maximum ' + days + ' days.', false, '');
+		add_to_cache_log('Requesting new cache from Wrapperr. Maximum ' + days + ' days.', '');
 	}
 
     var cache_results = document.getElementById("cache_results");
@@ -143,7 +135,6 @@ function cache_log(days, result, complete) {
 function get_stats(days) {
 
     document.getElementById("cache_button").disabled = true;
-    document.getElementById("cache_button").style.opacity = '0.5';
 
     stats_form = {
 						"caching" : true,
@@ -158,24 +149,15 @@ function get_stats(days) {
 			try {
                 var result= JSON.parse(this.responseText);
             } catch(error) {
-                if(this.responseText.includes('Maximum execution time of')) {
-                    cache_log(days, false, true);
-                    document.getElementById("cache_button").disabled = false;
-                    document.getElementById("cache_button").style.opacity = '1';
-                    alert('PHP runtime was exceeded and stopped execution. Lower days cached to prevent this.');
-                    console.log('Failed to parse API response. Error: ' + this.responseText);
-                } else {
-                    cache_log(days, false, true);
-                    alert('Failed to parse API response.');
-                    console.log('Failed to parse API response. Error: ' + this.responseText);
-                    document.getElementById("cache_button").disabled = false;
-                    document.getElementById("cache_button").style.opacity = '1';
-                }
+                cache_log(days, false, true);
+                showFormMessage('cache_message', 'The server\'s reply could not be read. Try again, or cache fewer days at a time.', 'error');
+                console.log('Failed to parse API response. Error: ' + this.responseText);
+                document.getElementById("cache_button").disabled = false;
                 return;
             }
 
             if(result.error) {
-                alert(result.error);
+                showFormMessage('cache_message', result.error, 'error');
                 cache_log(days, false, true);
             } else {
                 if(!result.data) {
