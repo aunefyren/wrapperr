@@ -21,6 +21,19 @@ func TestAdminTokenNeedsCurrentEpoch(t *testing.T) {
 	}
 }
 
+// Admin tokens from before v3.4.0 carry no epoch claim (0). They are refused
+// even if the stored epoch were 0.
+func TestAdminTokenWithoutEpochRefused(t *testing.T) {
+	config := models.WrapperrConfig{PrivateKey: testPrivateKey}
+	token := adminTokenWithEpoch(t, 0)
+
+	for _, stored := range []int{0, 1} {
+		if _, _, err := AuthGetPayloadFromAuthorization("Bearer "+token, config, models.AdminConfig{SessionEpoch: stored}); err == nil {
+			t.Fatalf("token without an epoch accepted (stored epoch %d)", stored)
+		}
+	}
+}
+
 func adminTokenWithEpoch(t *testing.T, epoch int) string {
 	t.Helper()
 	payload := models.Payload{
