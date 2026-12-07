@@ -353,14 +353,22 @@ function sign_out() {
     });
 }
 
-function toggle_hidden_form(div_id) {
+// toggle_hidden_form opens or closes a collapsible group (STYLE_GUIDE.md §5.8):
+// a .form_hidden/.form_shown block, or any element using the hidden attribute.
+// The button that did it gets aria-expanded.
+function toggle_hidden_form(div_id, button) {
     var div = document.getElementById(div_id);
-    if(div.className === "form_shown") {
-        div.classList.remove('form_shown');
-        div.classList.add('form_hidden');
+    var open;
+    if(div.classList.contains('form_hidden') || div.classList.contains('form_shown')) {
+        open = div.classList.contains('form_hidden');
+        div.classList.toggle('form_hidden', !open);
+        div.classList.toggle('form_shown', open);
     } else {
-        div.classList.remove('form_hidden');
-        div.classList.add('form_shown');
+        open = div.hidden;
+        div.hidden = !open;
+    }
+    if(button) {
+        button.setAttribute('aria-expanded', open ? 'true' : 'false');
     }
 }
 

@@ -95,10 +95,18 @@ form {
     text-align: center;
 }
 
+/* Ends a row of inline fields without adding space. */
+.row-break {
+    flex-basis: 100%;
+    height: 0;
+}
+
+/* Collapsible group (§5.8): fully closed until its button opens it. */
 .form_hidden {
-    max-height: 2.5em;
+    max-height: 0;
     overflow: hidden;
-    opacity: 0.5;
+    opacity: 0;
+    visibility: hidden; /* keeps the closed fields out of the tab order */
     transition: 1s;
     display: flex;
     flex-direction: column;
@@ -131,6 +139,8 @@ form {
     margin: 0.5em;
     border-radius: 0.5em;
     width: auto;
+    max-width: 100%;
+    box-sizing: border-box;
     background-color: var(--queenblue);
 }
 
@@ -175,9 +185,18 @@ textarea.textarea-tall {
     width: 18em;
     max-width: 100%;
     margin: auto;
+    background-color: var(--white);
+    color: var(--black);
 }
 
 input[type="text"] {
+    font-size: 1.1em;
+    width: 18em;
+}
+
+/* Selects and date pickers look like the other fields (§5.4). */
+select.form-control, input[type="datetime-local"].form-control {
+    font-family: 'Roboto', sans-serif;
     font-size: 1.1em;
     width: 18em;
 }
@@ -209,6 +228,7 @@ input[type="checkbox" i] {
     box-sizing: content-box;
     display: block;
     margin-top: 0.5em;
+    accent-color: var(--yellow);
 }
 
 h1 {
@@ -272,6 +292,10 @@ a {
     color: var(--white);
 }
 
+.user-active-true, .user-active-false {
+    white-space: nowrap;
+}
+
 .user-active-true {
     background-color: var(--green);
     border-radius: 0.25em;
@@ -301,9 +325,9 @@ a {
 
 /* The Modal (background) */
 .modal {
-    display: none; /* Hidden by default */
+    display: block; /* Starts with the hidden attribute (§10) */
     position: fixed; /* Stay in place */
-    z-index: 1; /* Sit on top */
+    z-index: 10; /* Above sticky table headers */
     left: 0;
     top: 0;
     width: 100%; /* Full width */
@@ -315,6 +339,7 @@ a {
 
 /* Modal Content/Box */
 .modal-content {
+    max-width: 30em;
     background-color: var(--charcoal);
     margin: 15% auto; /* 15% from the top and centered */
     padding: 20px;
@@ -342,33 +367,18 @@ a {
     cursor: pointer;
 } 
 
-.user-history {
-    width: 100%;
-    width: -webkit-fill-available;
-    width: -moz-available;
-    margin: 1em;
-    display: flex;
-    flex-direction: row;
-    flex-wrap: nowrap;
-    align-content: center;
-    justify-content: space-evenly;
-    align-items: center;
-}
-
-.user-history-date, .user-history-ip {
-    margin: 0.25em 0.5em;
-    text-align: center;
-    width: 15em;
-    overflow: hidden;
-}
-
 .admin-button-group {
     display: flex;
     flex-direction: row;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
+    gap: 0.5em;
     align-content: center;
     justify-content: center;
     align-items: center;
+}
+
+.admin-button-group > .btn {
+    margin: 0;
 }
 
 .dynamic-enabled, .static-enabled {
@@ -477,6 +487,11 @@ a {
     text-decoration: none;
 }
 
+.caching-desc {
+    max-width: 40em;
+    margin: 0 auto;
+}
+
 .mfa-secret {
     word-break: break-all;
 }
@@ -510,10 +525,18 @@ a {
 
 .data-table th {
     text-align: center;
+    position: sticky;
+    top: 0;
+    z-index: 1;
 }
 
 .data-table td {
     text-align: right;
+}
+
+/* Text columns read left to right (§5.6). */
+.data-table td.cell-text {
+    text-align: left;
 }
 
 .data-table-centered td {

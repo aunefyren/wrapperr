@@ -48,8 +48,9 @@ body {
   filter: blur(8px);
   -webkit-filter: blur(8px);
   position: fixed;
-  height: inherit;
-  width: inherit;
+  /* Larger than the screen so the blurred edge (which fades to dark) stays
+     out of view. */
+  inset: -2em;
   transition: 2s;
 }
 
@@ -220,7 +221,6 @@ img {
 
 
 .item:hover {
-  background-color: var(--black) !important;
   border-radius: 0.5em;
   margin: 0.5em 0 !important;
   max-height: none;
@@ -228,9 +228,13 @@ img {
   overflow: auto;
 }
 
+/* Medal rows keep their colour (and black text) on hover. */
+.item:not(.gold):not(.silver):not(.bronze):hover {
+  background-color: var(--charcoal);
+}
+
 .item {
   padding: 0.5em;
-  display: flex;
   display: flex;
   flex-direction: row;
   flex-wrap: nowrap;

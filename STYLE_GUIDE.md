@@ -6,10 +6,8 @@ It describes the current look and makes it binding.
 **The rule:** a UI change either follows this guide or updates it in the same
 pull request. If a change needs something the guide does not cover, add it
 here. If it goes against the guide on purpose, change the guide and say why
-in the PR. Places where the code goes against the guide today are listed in
-[`STYLE_CONFLICTS.md`](STYLE_CONFLICTS.md). Fixing one means making the code
-(or the guide) right and marking the entry solved; entries stay in the file
-as a record. Whenever you find a new one, add it.
+in the PR. If you find code that goes against the guide, fix it (or the
+guide) in the same PR, or open an issue for it.
 
 When the guide and the code disagree, the guide wins for new code. Don't copy
 an old pattern from a nearby file if the guide says otherwise.
@@ -205,6 +203,9 @@ framing words, and don't use italics, colour or capitals for emphasis.
 - Each column holds one `.status` panel (`.status.fact-panel` for a single
   fact), optionally with its sort button above it. A column that stacks
   several panels is `.boks2.boks2-flush`.
+- A section with **nothing to show** (0 movies, shows or tracks) keeps the
+  same shape: heading block, then one fact panel with `bored.svg`
+  (`empty_section_html()` in `get_stats.js`).
 - **Intro and outro** are two columns: illustration on the left
   (`.illustration-full`), `h1` + `h2` on the right (`.bookend-text`). The
   outro's buttons sit below in `.section-actions`.
@@ -340,6 +341,9 @@ Icons are single-colour black SVGs in `web/assets/`. One meaning per icon:
 | `external-link.svg` | Opens something outside the page (Plex sign-in, open a share link) |
 | `gift_icon.svg` | View a user's wrapped page |
 
+Icons are drawn as glyphs (paths, a 24×24 viewBox), not converted from
+coloured artwork: they must read at 1em.
+
 A new meaning gets a new icon in the same style (flat, black, square
 viewBox) and a row in this table.
 
@@ -356,9 +360,16 @@ viewBox) and a row in this table.
   `title` with the longer explanation. Optional fields add ` (Optional)`.
   Fields that need a restart add `(requires restart)`.
 - Inputs: white fill, no border, centred text, admin 18em / wrapped 100%.
+- Selects and date pickers (`select.form-control`,
+  `input[type=datetime-local]`) look like text inputs: white fill, same
+  width and size.
 - Multi-line text: `<textarea class="form-control">` (add `.textarea-tall`
   for the 5-line front-page texts).
-- Checkboxes: inside the label, under the text, scaled 1.5×.
+- Checkboxes: inside the label, under the text, scaled 1.5×, ticked in
+  `--yellow` (`accent-color`).
+- The label wraps (or is closed right after) its field. Don't put `<br>`
+  after a field: `.form-group` padding is the spacing. To end a row of
+  inline fields without adding space, use `<div class="row-break"></div>`.
 - The result of a form goes in a **form message** (5.5) above the submit
   button, set with `showFormMessage(id, text, state)`.
 
@@ -379,9 +390,12 @@ viewBox) and a row in this table.
 
 A real `<table class="data-table">` inside a `.table-scroll` box (1px yellow
 border, max 15em high, scrolls both ways; `.table-scroll-tall` drops the
-height limit). Cells are solid `--charcoal`, 1px yellow borders, white text,
-0.25em padding. Header cells are centred and data cells right-aligned
-(`.data-table-centered` centres them, as on the users page). Column widths
+height limit). Header rows go in `<thead>`; header cells are centred and stay
+at the top while the box scrolls. Cells are solid `--charcoal`, 1px yellow
+borders, white text, 0.25em padding. Data cells are right-aligned (numbers,
+dates); text columns such as log messages get `.cell-text` (left-aligned).
+`.data-table-centered` centres every cell, as on the users page. An empty
+cell shows an em dash (`&mdash;`), not nothing. Column widths
 go in CSS per table (`.log-table th:nth-child(1)`), not in `style=`. Log
 lines with a state get `.cache-line-error` / `.cache-line-success`. Never
 build a table out of `div`s with fixed widths.
@@ -391,18 +405,24 @@ build a table out of `div`s with fixed widths.
 Small, inline, `0.25em` radius, `0.15em 0.5em` padding:
 
 - Server name: `.tautulli-server-badge`, yellow with black text.
-- State: `.user-active-true` (`--green`) / `.user-active-false` (`--red`).
+- State: `.user-active-true` (`--green`) / `.user-active-false` (`--red`),
+  with a word ("Active" / "Inactive"), never a raw `true`/`false`.
 
 ### 5.8 Collapsible group and modal (admin)
 
 - Customization groups (`.form_block`) collapse with
-  `.form_hidden` (2.5em high, 50% opacity) ↔ `.form_shown`, 1s transition,
-  toggled by a `tweak.svg` "Custom text" button under them. The group colour
+  `.form_hidden` (fully closed and out of the tab order) ↔ `.form_shown`, 1s
+  transition, toggled by a `tweak.svg` "Custom text" button under them
+  (`toggle_hidden_form`; build the button with `buttonHtml({..., type:
+  "button", controls: "<group id>"})` so it carries `aria-expanded`). Other
+  show/hide text, like the caching page's explanation, uses the `hidden`
+  attribute with the same toggle. The group colour
   tells you the case: `.form_block-plural` (`--queenblue`, also the default),
   `.form_block-singular` (`--blue`), `.form_block-none` (`--cadetblue`).
-- Modal (`.modal`): 40% black overlay, a solid `--charcoal` box with a
-  yellow border, and a close cross at top right (a `<button class="close">`
-  with `aria-label`).
+- Modal (`.modal`): 40% black overlay, a solid `--charcoal` box (max 30em)
+  with a yellow border, and a close cross at top right (a `<button
+  class="close">` with `aria-label`). It starts `hidden`; an `h3` names what
+  it shows, and lists inside it are a `.data-table`.
 
 ### 5.9 Top list (wrapped)
 
@@ -411,7 +431,8 @@ A `.status` panel with a `.status-title` and a `.stats-list` (scrolls past
 thumbnail (60×90, 48×72 on mobile), then the details right-aligned with
 the **title in bold**, then duration, then play count, one per line. The
 top three rows of a **leaderboard of people** get medal backgrounds. Media
-lists don't. Rows expand on hover to show clipped text.
+lists don't. Rows expand on hover to show clipped text; a normal row turns
+`--charcoal`, a medal row keeps its colour (its text is black).
 
 ### 5.10 Poster and illustration
 
@@ -455,7 +476,9 @@ shows in the box's form message.
 ### 5.14 Winter theme
 
 `winter_theme` adds two layers of falling snowflakes (❅ ❆ ❄) and the blurred
-`winter.webp` photo behind the front page. It's the only decorative motion
+`winter.webp` photo behind the front page. The blurred layer
+(`#background_image`) is larger than the screen so its faded edge stays out
+of view. It's the only decorative motion
 in the app, and it's off on the wrapped page.
 
 ---

@@ -25,17 +25,16 @@ function loadAdminPage() {
     if(wrapped_dynamic) {
         html += 'checked="' + wrapped_dynamic + '" ';
     }
-    html += '/><br>';
+    html += '/></label>';
     html += '</div>';
 
-    html += '<div class="form-group newline">';
-    html += '</div>';
+    html += '<div class="row-break"></div>';
 
     html += '<div id="wrapped-static" class="wrapped-static static-enabled">';
 
     html += '<div class="form-group">';
     html += '<label for="wrapped_start" title="The start of the period you want wrapped.">Start of wrapped period:<br>';
-    html += '<input type="datetime-local" class="form-control" id="wrapped_start" value="' + escapeHtml(temp_date) + '" required /><br>';
+    html += '<input type="datetime-local" class="form-control" id="wrapped_start" value="' + escapeHtml(temp_date) + '" required /></label>';
     html += '</div>';
 
     var wrapped_end_obj = new Date(wrapped_end);
@@ -70,32 +69,31 @@ function loadAdminPage() {
 
     html += '<div class="form-group">';
     html += '<label for="timezone" title="The timezone the data is located in, like \'Europe/Oslo\'. Type it exactly as it is specified in the IANA Time Zone database.">Timezone: <a href="https://en.wikipedia.org/wiki/List_of_tz_database_time_zones" target="_blank">(List)</a></label>';
-    html += '<input type="text" list="timezones" class="form-control" id="timezone" value="' + escapeHtml(timezone) + '" autocomplete="off" placeholder="" required /><br>';
+    html += '<input type="text" list="timezones" class="form-control" id="timezone" value="' + escapeHtml(timezone) + '" autocomplete="off" placeholder="" required />';
     html += '<datalist id="timezones"></datalist>'
     html += '</div>';
 
     html += '<div class="form-group">';
     html += '<label for="application_name_str" title="Title of application shown on the pages. Replaces Wrapperr.">Application name: (Optional)</label>';
-    html += '<input type="text" class="form-control" id="application_name_str" value="' + escapeHtml(application_name_str) + '" autocomplete="off" placeholder=""/><br>';
+    html += '<input type="text" class="form-control" id="application_name_str" value="' + escapeHtml(application_name_str) + '" autocomplete="off" placeholder=""/>';
     html += '</div>';
 
     html += '<div class="form-group">';
     html += '<label for="application_url_str" title="The domain/URL for Wrapperr. For example \'https://wrapperr-is-cool.example\'.">Wrapperr URL: (Optional)</label>';
-    html += '<input type="text" class="form-control" id="application_url_str" value="' + escapeHtml(application_url_str) + '" autocomplete="off" placeholder=""/><br>';
+    html += '<input type="text" class="form-control" id="application_url_str" value="' + escapeHtml(application_url_str) + '" autocomplete="off" placeholder=""/>';
     html += '</div>';
 
     html += '<div class="form-group">';
     html += '<label for="wrapperr_root" title="Subfolder for Wrapperr, no slashes needed at the beginning or end. It is the folder accessed after the main IP/domain. For example: \'mycooldomain.com/wrapperr\' would mean you enter \'wrapperr\' here.">Wrapperr URL base: (Optional)</label>';
-    html += '<input type="text" class="form-control" id="wrapperr_root" value="' + escapeHtml(wrapperr_root) + '" autocomplete="off" placeholder=""/><br>';
+    html += '<input type="text" class="form-control" id="wrapperr_root" value="' + escapeHtml(wrapperr_root) + '" autocomplete="off" placeholder=""/>';
     html += '</div>';
 
     html += '<div class="form-group newline">';
     html += '<label for="trusted_proxies" title="Comma-separated IP addresses or CIDR ranges of the reverse proxies in front of Wrapperr. Only these may set X-Forwarded-For and X-Forwarded-Proto, which give the client IP for logs and the login limit, and tell Wrapperr the site is served over HTTPS. Leave empty when Wrapperr is not behind a proxy. Requires a Wrapperr restart.">Trusted reverse proxies: (Optional, requires restart)</label>';
-    html += '<input type="text" class="form-control" id="trusted_proxies" value="' + escapeHtml(trusted_proxies) + '" autocomplete="off" placeholder="e.g. 172.18.0.0/16"/><br>';
+    html += '<input type="text" class="form-control" id="trusted_proxies" value="' + escapeHtml(trusted_proxies) + '" autocomplete="off" placeholder="e.g. 172.18.0.0/16"/>';
     html += '</div>';
 
-    html += '<div class="form-group newline">';
-    html += '</div>';
+    html += '<div class="row-break"></div>';
 
     html += '<div class="form-group">';
     html += '<label for="create_share_links" title="Grants users the ability to create a URL for sharing. URL is valid for 7 days.">Allow shareable URL creation:<br>';
@@ -103,7 +101,7 @@ function loadAdminPage() {
     if(create_share_links) {
         html += 'checked="' + create_share_links + '" ';
     }
-    html += '/><br>';
+    html += '/></label>';
     html += '</div>';
 	
 	html += '<div class="form-group">';
@@ -112,7 +110,7 @@ function loadAdminPage() {
     if(use_logs) {
         html += 'checked="' + use_logs + '" ';
     }
-    html += '/><br>';
+    html += '/></label>';
     html += '</div>';
 
     html += '<div class="form-group">';
@@ -121,7 +119,7 @@ function loadAdminPage() {
     if(basic_auth) {
         html += 'checked="' + basic_auth + '" ';
     }
-    html += '/><br>';
+    html += '/></label>';
     html += '</div>';
 
     html += '<div class="form-group">';
@@ -130,7 +128,7 @@ function loadAdminPage() {
     if(plex_auth) {
         html += 'checked="' + plex_auth + '" ';
     }
-    html += '/><br>';
+    html += '/></label>';
     html += '</div>';
 
     html += '<div class="form-group">';
@@ -139,7 +137,7 @@ function loadAdminPage() {
     if(winter_theme) {
         html += 'checked="' + winter_theme + '" ';
     }
-    html += '/><br>';
+    html += '/></label>';
     html += '</div>';
 
     html += '<div class="form-group newline">';
@@ -156,7 +154,7 @@ function loadAdminPage() {
     if(use_cache) {
         html += 'checked="' + use_cache + '" ';
     }
-    html += '/><br>';
+    html += '/></label>';
     html += '</div>';
 
     html += '<div class="form-group newline">';

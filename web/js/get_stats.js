@@ -370,22 +370,29 @@ function load_movies() {
 
     } else {
 
-        text += "<div class='boks section' data-color='orangered'>";
-
-            text += "<div class='boks3'>";
-				text += "<div class='boks2'>";
-					text += "<div class='status'>";
-						text += "<h1>" + ReplaceStandardStrings(functions.get_user_movie_stats_title) + "</h1>";
-						text += "<h2>" + ReplaceStandardStrings(functions.get_user_movie_stats_subtitle_none) + "</h2>";
-                        text += "<p>" + ReplaceStandardStrings(functions.get_user_movie_stats_subsubtitle_none) + "</p>";
-						text += '<img src="assets/img/bored.svg" class="illustration" alt="">';
-					text += "</div>";
-				text += "</div>";
-            text += "</div>";
-
-            text += "</div>";
+        text += empty_section_html('orangered', functions.get_user_movie_stats_title, functions.get_user_movie_stats_subtitle_none, functions.get_user_movie_stats_subsubtitle_none);
     }
     document.getElementById("search_results").innerHTML += text;
+}
+
+// empty_section_html builds a section with nothing to show (0 movies, shows
+// or tracks) the same way as the others (STYLE_GUIDE.md §4.1): the heading
+// block on the section colour, then one panel with the "nothing here"
+// illustration.
+function empty_section_html(color, title, subtitle, subsubtitle) {
+    var text = "<div class='boks section' data-color='" + color + "'>";
+        text += "<div class='boks3'><h1>" + escapeHtml(title) + "</h1></div>";
+        text += "<div class='boks3'><h2>" + ReplaceStandardStrings(subtitle) + "</h2></div>";
+        text += "<div class='boks3'><p>" + ReplaceStandardStrings(subsubtitle) + "</p></div>";
+        text += "<div class='boks3'>";
+            text += "<div class='boks2'>";
+                text += "<div class='status fact-panel'>";
+                    text += '<img src="assets/img/bored.svg" class="illustration illustration-spaced" alt="">';
+                text += "</div>";
+            text += "</div>";
+        text += "</div>";
+    text += "</div>";
+    return text;
 }
 
 //SHOWS
@@ -498,20 +505,7 @@ function load_shows() {
 
     } else {
 
-        text += "<div class='boks section' data-color='orangeyellow'>";
-
-            text += "<div class='boks3'>";
-				text += "<div class='boks2'>";
-					text += "<div class='status'>";
-                        text += "<h1>" + ReplaceStandardStrings(functions.get_user_show_stats_title) + "</h1>";
-						text += "<h2>" + ReplaceStandardStrings(functions.get_user_show_stats_subtitle_none) + "</h2>";
-                        text += "<p>" + ReplaceStandardStrings(functions.get_user_show_stats_subsubtitle_none) + "</p>";
-						text += '<img src="assets/img/bored.svg" class="illustration" alt="">';
-					text += "</div>";
-				text += "</div>";
-            text += "</div>";
-
-            text += "</div>";
+        text += empty_section_html('orangeyellow', functions.get_user_show_stats_title, functions.get_user_show_stats_subtitle_none, functions.get_user_show_stats_subsubtitle_none);
     }
 
     document.getElementById("search_results").innerHTML += text;
@@ -630,20 +624,7 @@ function load_music() {
 
         } else {
 
-            text += "<div class='boks section' data-color='mango'>";
-
-                text += "<div class='boks3'>";
-					text += "<div class='boks2'>";
-						text += "<div class='status'>";
-							text += "<h1>" + ReplaceStandardStrings(functions.get_user_music_stats_title) + "</h1>";
-							text += "<h2>" + ReplaceStandardStrings(functions.get_user_music_stats_subtitle_none) + "</h2>";
-                            text += "<p>" + ReplaceStandardStrings(functions.get_user_music_stats_subsubtitle_none) + "</p>";
-							text += '<img src="assets/img/bored.svg" class="illustration" alt="">';
-						text += "</div>";
-					text += "</div>";
-                text += "</div>";
-
-            text += "</div>";
+        text += empty_section_html('mango', functions.get_user_music_stats_title, functions.get_user_music_stats_subtitle_none, functions.get_user_music_stats_subsubtitle_none);
         }
 	
 	document.getElementById("search_results").innerHTML += text;
@@ -804,7 +785,7 @@ function load_showbuddy(buddy_object, top_show, functions_data) {
                     html += '<br>';
                     html += ReplaceStandardStrings(functions_data.get_user_show_stats_buddy_subtitle_none);
                 } else {
-                    html += ReplaceStandardStrings(functions_data.get_user_show_stats_buddy_title).replaceAll('{top_show_title}', '<b>' + escapeHtml(top_show.grandparent_title) + '</b>').replaceAll('{buddy_username}', escapeHtml(buddy_object.buddy_name));
+                    html += ReplaceStandardStrings(functions_data.get_user_show_stats_buddy_title).replaceAll('{top_show_title}', '<b>' + escapeHtml(top_show.grandparent_title) + '</b>').replaceAll('{buddy_username}', '<b>' + escapeHtml(buddy_object.buddy_name) + '</b>');
                     html += '<br>';
 
                     // Add show poster if available
@@ -818,7 +799,7 @@ function load_showbuddy(buddy_object, top_show, functions_data) {
 
                     var combined = parseInt(top_show.duration) + parseInt(buddy_object.buddy_duration);
                     var combined_2 = seconds_to_time(combined);
-                    html += ReplaceStandardStrings(functions_data.get_user_show_stats_buddy_subtitle.replaceAll('{buddy_duration_sum}', combined_2).replaceAll('{top_show_title}', top_show.grandparent_title));
+                    html += ReplaceStandardStrings(functions_data.get_user_show_stats_buddy_subtitle).replaceAll('{buddy_duration_sum}', '<b>' + escapeHtml(combined_2) + '</b>').replaceAll('{top_show_title}', '<b>' + escapeHtml(top_show.grandparent_title) + '</b>');
                 }
             }
         html += "</div>";

@@ -18,13 +18,14 @@ function loadAdminPage() {
             <div id="cache">
                 <div id="log_results" class="table-scroll">
                     <table class='data-table log-table'>
-                        <tbody id="log_results_body">
+                        <thead>
                             <tr>
                                 <th>Date</th>
                                 <th>Time</th>
                                 <th>Message</th>
                             </tr>
-                        </tbody>
+                        </thead>
+                        <tbody id="log_results_body"></tbody>
                     </table>
                 </div>
             </div>
@@ -81,16 +82,8 @@ function get_log() {
 
 function log_form(log_lines_array, limit) {
 
-    var log_table = `
-    <tr>
-        <th>Date</th>
-        <th>Time</th>
-        <th>Message</th>
-    </tr>
-    `;
-
     var log_results_body = document.getElementById('log_results_body');
-    log_results_body.innerHTML = log_table
+    log_results_body.innerHTML = "";
 
     // Log lines can contain text from unauthenticated requests, so they are
     // inserted with textContent and never parsed as HTML.
@@ -102,6 +95,9 @@ function log_form(log_lines_array, limit) {
         for(var cell_index = 0; cell_index < cells.length; cell_index++) {
             var cell = document.createElement('td');
             cell.textContent = cells[cell_index];
+            if(cell_index === 2) {
+                cell.className = 'cell-text';
+            }
             tablerow.appendChild(cell);
         }
 

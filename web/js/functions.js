@@ -279,7 +279,8 @@ function dataAttributes(data) {
 
 // buttonHtml builds the standard button (§5.2): yellow, icon left of the label.
 // opts: label, icon (file in assets/), id, action, type, className, title,
-// data ({name: value} for data-* attributes), disabled. The label element gets
+// data ({name: value} for data-* attributes), disabled, controls (id of a
+// collapsible element it opens: adds aria-controls and aria-expanded). The label element gets
 // the id "<id>_text" so a page can change the text later. type is left out
 // unless given, so a button keeps the browser default inside a form.
 function buttonHtml(opts) {
@@ -290,6 +291,7 @@ function buttonHtml(opts) {
     if (opts.title) { attrs += ' title="' + escapeHtml(opts.title) + '"'; }
     attrs += dataAttributes(opts.data);
     if (opts.disabled) { attrs += ' disabled'; }
+    if (opts.controls) { attrs += ' aria-controls="' + escapeHtml(opts.controls) + '" aria-expanded="false"'; }
 
     var labelId = opts.id ? ' id="' + escapeHtml(opts.id) + '_text"' : '';
     return '<button' + attrs + '>' +
@@ -445,5 +447,5 @@ registerActions({
         var url = document.getElementById(element.getAttribute("data-target") + "_url").textContent;
         window.open(url, "_blank", "noopener");
     },
-    toggle_hidden_form: function(element) { toggle_hidden_form(element.getAttribute("data-target")); }
+    toggle_hidden_form: function(element) { toggle_hidden_form(element.getAttribute("data-target"), element); }
 });
