@@ -39,6 +39,7 @@ func postJSONTo(router *gin.Engine, path string, body any) *httptest.ResponseRec
 func TestApiUpdateAdminChangesUsernameAndPassword(t *testing.T) {
 	router := setupAdminAccount(t, "")
 	before, _ := files.GetConfig()
+	adminBefore, _ := files.GetAdminConfig()
 
 	recorder := postJSONTo(router, "/api/update/admin", map[string]string{
 		"admin_password_original": testAdminPassword,
@@ -66,8 +67,8 @@ func TestApiUpdateAdminChangesUsernameAndPassword(t *testing.T) {
 	if after.PrivateKey != before.PrivateKey {
 		t.Error("private key rotated, which logs out every Plex user")
 	}
-	if adminConfig.SessionEpoch != 1 {
-		t.Errorf("session epoch = %d, want 1", adminConfig.SessionEpoch)
+	if adminConfig.SessionEpoch != adminBefore.SessionEpoch+1 {
+		t.Errorf("session epoch = %d, want %d", adminConfig.SessionEpoch, adminBefore.SessionEpoch+1)
 	}
 
 	if code := postAdminLogin(router, loginBody("newadmin", "new-pass-456", ""), nil).Code; code != http.StatusOK {

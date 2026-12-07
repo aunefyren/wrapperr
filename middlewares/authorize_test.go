@@ -4,10 +4,8 @@ import (
 	"encoding/base64"
 	"net/http"
 	"testing"
-	"time"
 
 	"github.com/aunefyren/wrapperr/models"
-	"github.com/aunefyren/wrapperr/modules"
 )
 
 const testPrivateKey = "0123456789012345678901234567890123456789"
@@ -60,19 +58,17 @@ func TestAuthGetPayloadFromAuthorizationRejects(t *testing.T) {
 
 func TestAuthGetPayloadFromAuthorizationBearer(t *testing.T) {
 	config := models.WrapperrConfig{PrivateKey: testPrivateKey}
-	token, _, err := modules.CreateTokenTwo(testPrivateKey, "fakeadmin", true, "", time.Now().Add(time.Hour))
-	if err != nil {
-		t.Fatalf("CreateTokenTwo: %v", err)
-	}
+	token := adminTokenWithEpoch(t, 1)
+	adminConfig := models.AdminConfig{SessionEpoch: 1}
 
-	payload, status, err := AuthGetPayloadFromAuthorization("Bearer "+token, config, models.AdminConfig{})
+	payload, status, err := AuthGetPayloadFromAuthorization("Bearer "+token, config, adminConfig)
 	if err != nil || status != http.StatusOK || !payload.Admin {
 		t.Fatalf("valid bearer token rejected: status %d, err %v, admin %t", status, err, payload.Admin)
 	}
 
 	// The scheme name is case-insensitive.
 	for _, scheme := range []string{"bearer", "BEARER", "BeArEr"} {
-		payload, status, err := AuthGetPayloadFromAuthorization(scheme+" "+token, config, models.AdminConfig{})
+		payload, status, err := AuthGetPayloadFromAuthorization(scheme+" "+token, config, adminConfig)
 		if err != nil || status != http.StatusOK || !payload.Admin {
 			t.Fatalf("scheme %q rejected: status %d, err %v", scheme, status, err)
 		}

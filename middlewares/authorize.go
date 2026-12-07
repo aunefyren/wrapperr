@@ -116,8 +116,9 @@ func AuthGetPayloadFromAuthorization(authorizationHeader string, config models.W
 		}
 
 		// An admin token from before the last password change, MFA change
-		// or admin logout is no longer accepted.
-		if payloadTwo.Admin && payloadTwo.AdminEpoch != adminConfig.SessionEpoch {
+		// or admin logout is no longer accepted. Epochs start at 1: tokens
+		// from before v3.4.0 carry no epoch (0) and are never accepted.
+		if payloadTwo.Admin && (payloadTwo.AdminEpoch < 1 || payloadTwo.AdminEpoch != adminConfig.SessionEpoch) {
 			return payload, http.StatusUnauthorized, errors.New("Session token not accepted. Please relog.")
 		}
 

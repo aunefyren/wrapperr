@@ -90,6 +90,9 @@ func ClaimAdmin(config models.AdminConfig) error {
 			return ErrAdminAlreadyConfigured
 		}
 		*current = config
+		// Epochs start at 1: an admin token without an epoch (from before
+		// v3.4.0) is never valid.
+		current.SessionEpoch = 1
 		return nil
 	})
 }
@@ -117,6 +120,18 @@ func readAdminLocked() (models.AdminConfig, error) {
 	if err := json.Unmarshal(file, &adminConfig); err != nil {
 		log.Println("Admin config parsing threw error. Error: " + err.Error())
 		return models.AdminConfig{}, err
+	}
+
+	// admin.json from before v3.4.0 has no session epoch, and the admin
+	// tokens issued then carry none. Starting the epoch at 1 ends those
+	// sessions once; they were kept where page scripts could read them.
+	if adminConfigured(adminConfig) && adminConfig.SessionEpoch < 1 {
+		adminConfig.SessionEpoch = 1
+		if err := writeAdminLocked(adminConfig); err != nil {
+			log.Println("Failed to save the admin session epoch. Error: " + err.Error())
+			return models.AdminConfig{}, err
+		}
+		log.Println("Ended admin sessions from before the session epoch was introduced.")
 	}
 	return adminConfig, nil
 }

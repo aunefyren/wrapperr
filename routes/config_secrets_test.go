@@ -113,10 +113,23 @@ func postJSON(t *testing.T, handler gin.HandlerFunc, body any) *httptest.Respons
 	return recorder
 }
 
-// adminTestToken returns an admin JWT signed with testPrivateKey.
+// adminTestToken returns an admin JWT signed with the seeded private key and
+// bound to the stored admin session epoch (started at 1 if the server has not
+// been claimed, since admin tokens without an epoch are refused).
 func adminTestToken(t *testing.T) string {
 	t.Helper()
-	token, _, err := modules.CreateTokenTwo(testPrivateKey, "fakeadmin", true, "", time.Now().Add(time.Hour))
+	epoch := 0
+	err := files.UpdateAdminConfig(func(config *models.AdminConfig) error {
+		if config.SessionEpoch < 1 {
+			config.SessionEpoch = 1
+		}
+		epoch = config.SessionEpoch
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("set admin epoch: %v", err)
+	}
+	token, err := modules.CreateAdminToken("fakeadmin", epoch)
 	if err != nil {
 		t.Fatalf("create admin token: %v", err)
 	}
