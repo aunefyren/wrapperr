@@ -10,26 +10,18 @@ function loadAdminPage() {
     html += `
         
 		<div class='form-group newline'>
-			<h3>
-				Caching Tautulli data for later use to prevent long load times.
-			</h3>
+			<h3>Cache Tautulli data</h3>
 
-			<div class="form_hidden" id="caching_desc">
-				<p>
-					When you configured a wrapped period, you set the number of days to process. Each unique day in that period is a new API request to Tautulli, which holds the data which needs processing. 
-					<br>
-					<br>
-					Wrapperr can cache data from Tautulli to decrease load times, but it needs to be loaded once. If the time frame is long this can take several minutes. Instead of loading your own stats, you can perform caching here. Afterward, everything is cached and saved. Only additional/new data is downloaded on future Wrapperr usage.
-					<br>
-					<br>
-					The loop used on this page ensures the cache is saved after a certain amount of days are downloaded. If the value below is set to 50, it will save the cache for every 50 days downloaded.
-					<br>
-					<br>
-				</p>
+			<p class="form-note">Download the wrapped period from Tautulli now, so users don't have to wait for it.</p>
+
+			<div class="caching-desc" id="caching_desc" hidden>
+				<p>Each day in the wrapped period is a separate request to Tautulli, so a long period can take several minutes to load the first time.</p>
+				<p>Caching here does that work up front. Afterwards only new days are downloaded when someone unwraps.</p>
+				<p>The cache is saved every time the number of days below has been downloaded. With 50, it is saved after every 50 days.</p>
 			</div>
 
 			<div class="form-group newline">
-				` + buttonHtml({label: "Info", icon: "about.svg", id: "caching_info_button", action: "toggle_hidden_form", data: {target: "caching_desc"}}) + `
+				` + buttonHtml({label: "How caching works", icon: "about.svg", id: "caching_info_button", action: "toggle_hidden_form", type: "button", controls: "caching_desc", data: {target: "caching_desc"}}) + `
 			</div>
 		</div>
 			
@@ -37,7 +29,7 @@ function loadAdminPage() {
 
             <div class='form-group newline'>
 
-                <label for="days" title="">Days between safety-save of cache:</label>
+                <label for="days" title="The cache is saved to disk every time this many days have been downloaded.">Save the cache every (days):</label>
                 <input type="number" class='form-control' name="days" id="days" min='` + min_day_length + `' value='50' autocomplete="off" required />
 
             </div>
@@ -62,12 +54,10 @@ function add_to_cache_log(log_message, state) {
     var today = new Date();
     var time = pad_number(today.getHours(), 2) + ":" + pad_number(today.getMinutes(), 2) + ":" + pad_number(today.getSeconds(), 2);
 
-    var lineClass = state ? " class='cache-line-" + state + "'" : "";
-
     var tablerow = `
     <tr>
         <td>` + time + `</td>
-        <td` + lineClass + `>` + escapeHtml(log_message) + `</td>
+        <td class='cell-text` + (state ? ` cache-line-` + state : ``) + `'>` + escapeHtml(log_message) + `</td>
     </tr>
     `;
 
@@ -80,8 +70,7 @@ function cache_initiate() {
     var days = parseInt(document.getElementById('days').value);
 
     var html = `
-        <form id='stats_form' class='form' action="" method="post">
-
+        <div class='form-group newline'>
             <div class='form-group newline'>
                 <img id="loading_icon" class="spinner" src="${root}/assets/loading.gif" alt="Caching...">
             </div>
@@ -90,17 +79,16 @@ function cache_initiate() {
 
             <div id="cache_results" class="table-scroll">
                 <table class='data-table cacher-table'>
-                    <tbody id="cache_results_body">
+                    <thead>
                         <tr>
                             <th>Time</th>
                             <th>Message</th>
                         </tr>
-                    </tbody>
+                    </thead>
+                    <tbody id="cache_results_body"></tbody>
                 </table>
             </div>
-
-
-        </form>
+        </div>
         `;
 
     document.getElementById('cache').innerHTML = html;
@@ -116,13 +104,13 @@ function cache_log(days, result, complete) {
         add_to_cache_log('Completed caching with a maximum of ' + days + ' days.', '');
     } else {
         add_to_cache_log('Error caching ' + days + ' days. Stopping.', 'error');
-		document.getElementById('loading_icon').style.display = "none";
+		document.getElementById('loading_icon').hidden = true;
         document.getElementById("cache_button").disabled = false;
     }
 	
 	if(complete) {
 		add_to_cache_log('Finished caching request.', 'success');
-		document.getElementById('loading_icon').style.display = "none";
+		document.getElementById('loading_icon').hidden = true;
         document.getElementById("cache_button").disabled = false;
 	} else {
 		add_to_cache_log('Requesting new cache from Wrapperr. Maximum ' + days + ' days.', '');

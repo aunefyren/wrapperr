@@ -95,9 +95,7 @@ must be LF, because they run inside Linux containers.
 - **Follow [`STYLE_GUIDE.md`](STYLE_GUIDE.md)** for anything visible: colours
   (tokens only), type, layout, components, icons and wording. If a change
   needs something the guide doesn't cover, or deliberately departs from it,
-  update the guide in the same PR. Known deviations are listed in
-  [`STYLE_CONFLICTS.md`](STYLE_CONFLICTS.md). When you fix one, mark it
-  solved there instead of deleting it.
+  update the guide in the same PR.
 - **Never put untrusted data into `innerHTML`.** Use `textContent`, or
   `escapeHtml()` (`web/js/functions.js`) when building markup. Untrusted means
   anything from Tautulli, Plex, users or config text. Much of the older code

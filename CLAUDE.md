@@ -6,7 +6,7 @@ Wrapperr is a Go (Gin) web app that builds a "Spotify Wrapped"-style yearly summ
 
 **Read `CONTRIBUTING.md` before changing code.** It defines the target style (camelCase, shared functions, `snake_case` JSON tags kept as the API/config contract), encourages cleaning up code you touch, sets the Conventional Commit PR titles (`fix(auth): ...`, squash-merged), and lists the security rules that came out of past advisories.
 
-**Read `STYLE_GUIDE.md` before any UI work** (`web/`: markup, CSS, copy, icons). Every UI change either follows it or updates it in the same PR. Known deviations are tracked in `STYLE_CONFLICTS.md`: mark an entry **Solved** (keep it, with what was done) when you fix it, and add one when you find a new deviation you aren't fixing.
+**Read `STYLE_GUIDE.md` before any UI work** (`web/`: markup, CSS, copy, icons). Every UI change either follows it or updates it in the same PR.
 
 ## Commands
 

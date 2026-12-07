@@ -1,6 +1,6 @@
 function loadAdminPage() {
     var html = `
-        <div id="myModal" class="modal">
+        <div id="myModal" class="modal" hidden>
             <div class="modal-content">
                 <button type="button" class="close" data-action="closeModal" aria-label="Close">&times;</button>
                 <div id="modal-content-real"></div>
@@ -82,17 +82,19 @@ function placeUsers(usersArray) {
         // they are escaped. The ID is forced to a number for the handlers below.
         var userId = Number(user.user_id);
 
-        var historyButton = "";
+        // An em dash marks "nothing here" so empty cells don't look broken.
+        var historyButton = "&mdash;";
         if(user.wrappings.length > 0) {
             historyButton = iconButtonHtml({icon: "document.svg", title: "Show when this user unwrapped", action: "getHistory", data: {userId: userId}});
         }
 
-        var wrappedButton = "";
+        var wrappedButton = "&mdash;";
         if(user.user_active) {
             wrappedButton = iconButtonHtml({icon: "gift_icon.svg", title: "View the wrapped page as this user", action: "viewUserWrapped", id: "wrappedButton_" + userId, data: {userId: userId}});
         }
 
         var activeClass = user.user_active ? "user-active-true" : "user-active-false";
+        var activeText = user.user_active ? "Active" : "Inactive";
 
         var servers = "";
         user.user_tautulli_servers.forEach(server => {
@@ -106,8 +108,8 @@ function placeUsers(usersArray) {
                 <td>${escapeHtml(user.user_id)}</td>
                 <td>${escapeHtml(user.user_name)}</td>
                 <td>${escapeHtml(user.user_friendly_name)}</td>
-                <td>${escapeHtml(user.user_email)}</td>
-                <td><div class="${activeClass}">${user.user_active === true}</div></td>
+                <td>${user.user_email ? escapeHtml(user.user_email) : "&mdash;"}</td>
+                <td><div class="${activeClass}">${activeText}</div></td>
                 <td>${servers}</td>
                 <td><input type="checkbox" id="ignore_user_check_${userId}" name="ignore_user_check_${userId}" aria-label="Ignore user ${escapeHtml(user.user_name)}" data-action="toggleUserIgnore" data-user-id="${userId}" data-ignore="${user.user_ignore === true}" ${ignoredChecked}></td>
                 <td>${historyButton}</td>
@@ -147,29 +149,37 @@ function getHistory(userId) {
 }
 
 function placeHistory(userObject) {
-    var modal = document.getElementById("myModal");
-    var modalContent = document.getElementById("modal-content-real");
-    modal.style.display = "block";
-
+    var rows = "";
     userObject.wrappings.forEach(entry => {
         var date = new Date(entry.entry_date);
-        var html = `
-            <div class="user-history">
-                <div class="user-history-date">${escapeHtml(date)}</div>
-                <div class="user-history-ip">${escapeHtml(entry.entry_ip)}</div>
-            </div>
+        rows += `
+            <tr>
+                <td>${escapeHtml(date.toLocaleString())}</td>
+                <td>${escapeHtml(entry.entry_ip)}</td>
+            </tr>
         `;
-
-        modalContent.innerHTML += html;
     });
 
+    document.getElementById("modal-content-real").innerHTML = `
+        <h3>Unwrap history: ${escapeHtml(userObject.user_name)}</h3>
+        <div class="table-scroll">
+            <table class="data-table data-table-centered">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>IP address</th>
+                    </tr>
+                </thead>
+                <tbody>${rows}</tbody>
+            </table>
+        </div>
+    `;
+    document.getElementById("myModal").hidden = false;
 }
 
 function closeModal() {
-    var modal = document.getElementById("myModal");
-    var modalContent = document.getElementById("modal-content-real");
-    modal.style.display = "none";
-    modalContent.innerHTML = "";
+    document.getElementById("myModal").hidden = true;
+    document.getElementById("modal-content-real").innerHTML = "";
 }
 
 function syncTautulli() {
