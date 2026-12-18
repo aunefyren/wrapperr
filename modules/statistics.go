@@ -576,6 +576,72 @@ func CalculateShowBirthDecade(episodes []models.TautulliEntry, referenceYear int
 	}
 }
 
+// YearListEntry starts a server-wide top list entry (year movies, shows,
+// artists) from the first play of a title. Every user sees these lists, so the
+// entry is rebuilt from the fields that describe the title, never copied from
+// the play: a copy would carry the first viewer's name, user ID, history row,
+// play time and the episode or track they played, whatever
+// obfuscate_other_users says. Fields added to TautulliEntry later stay out
+// unless they are added here.
+func YearListEntry(play models.TautulliEntry) models.TautulliEntry {
+	entry := models.TautulliEntry{
+		MediaType:          play.MediaType,
+		Duration:           play.Duration,
+		PausedCounter:      play.PausedCounter,
+		Plays:              1,
+		TautulliServerHash: play.TautulliServerHash,
+	}
+
+	switch play.MediaType {
+	case "movie":
+		entry.Title = play.Title
+		entry.Year = play.Year
+		entry.OriginallyAvailableAt = play.OriginallyAvailableAt
+		entry.RatingKey = play.RatingKey
+		entry.Thumb = play.Thumb
+		entry.GUID = play.GUID
+	case "episode", "track":
+		// The list is per show or artist: point the key and poster at it
+		// rather than at the episode, season, track or album that was played.
+		entry.GrandparentTitle = play.GrandparentTitle
+		entry.GrandparentRatingKey = play.GrandparentRatingKey
+		entry.RatingKey = play.GrandparentRatingKey
+		if play.GrandparentRatingKey != 0 {
+			entry.Thumb = fmt.Sprintf("/library/metadata/%d/thumb", play.GrandparentRatingKey)
+		}
+	}
+
+	return entry
+}
+
+// ScrubYearLists rebuilds the year top lists of a statistics reply with
+// YearListEntry. Share links store the reply they were made with, so links
+// created before the year lists were built this way are scrubbed when served.
+func ScrubYearLists(reply *models.WrapperrStatisticsReply) {
+	scrub := func(entries []models.TautulliEntry) []models.TautulliEntry {
+		if entries == nil {
+			return nil
+		}
+		scrubbed := make([]models.TautulliEntry, len(entries))
+		for i, entry := range entries {
+			scrubbed[i] = YearListEntry(entry)
+			// Keep the totals; YearListEntry starts them from a single play.
+			scrubbed[i].Plays = entry.Plays
+			scrubbed[i].Duration = entry.Duration
+			scrubbed[i].PausedCounter = entry.PausedCounter
+		}
+		return scrubbed
+	}
+
+	data := &reply.YearStats
+	data.YearMovies.Data.MoviesDuration = scrub(data.YearMovies.Data.MoviesDuration)
+	data.YearMovies.Data.MoviesPlays = scrub(data.YearMovies.Data.MoviesPlays)
+	data.YearShows.Data.ShowsDuration = scrub(data.YearShows.Data.ShowsDuration)
+	data.YearShows.Data.ShowsPlays = scrub(data.YearShows.Data.ShowsPlays)
+	data.YearMusic.Data.ArtistsDuration = scrub(data.YearMusic.Data.ArtistsDuration)
+	data.YearMusic.Data.ArtistsPlays = scrub(data.YearMusic.Data.ArtistsPlays)
+}
+
 func WrapperrLoopData(user_id int, config models.WrapperrConfig, wrapperr_data []models.WrapperrDay, wrapperr_reply models.WrapperrStatisticsReply, location *time.Location) (models.WrapperrStatisticsReply, error) {
 
 	end_loop_date := time.Unix(int64(config.WrappedEnd), 0).In(location)
@@ -784,8 +850,7 @@ func WrapperrLoopData(user_id int, config models.WrapperrConfig, wrapperr_data [
 
 				// If movie was not found, add it to array
 				if !movie_found {
-					wrapperr_data[i].Data[j].Plays = 1
-					wrapperr_year_movie = append(wrapperr_year_movie, wrapperr_data[i].Data[j])
+					wrapperr_year_movie = append(wrapperr_year_movie, YearListEntry(wrapperr_data[i].Data[j]))
 				}
 
 				// Look for user within pre-defined array
@@ -835,14 +900,7 @@ func WrapperrLoopData(user_id int, config models.WrapperrConfig, wrapperr_data [
 
 				// If show was not found, add it to array
 				if !show_found {
-					// Create show entry with proper RatingKey and Thumb for show poster
-					showEntry := wrapperr_data[i].Data[j]
-					showEntry.Plays = 1
-					// Use GrandparentRatingKey for show poster instead of episode/season rating key
-					showEntry.RatingKey = showEntry.GrandparentRatingKey
-					// Update thumb path to point to show instead of episode/season
-					showEntry.Thumb = fmt.Sprintf("/library/metadata/%d/thumb", showEntry.GrandparentRatingKey)
-					wrapperr_year_show = append(wrapperr_year_show, showEntry)
+					wrapperr_year_show = append(wrapperr_year_show, YearListEntry(wrapperr_data[i].Data[j]))
 				}
 
 				// Look for user within pre-defined array
@@ -892,8 +950,7 @@ func WrapperrLoopData(user_id int, config models.WrapperrConfig, wrapperr_data [
 
 				// If artist was not found, add it to array
 				if !artist_found {
-					wrapperr_data[i].Data[j].Plays = 1
-					wrapperr_year_artist = append(wrapperr_year_artist, wrapperr_data[i].Data[j])
+					wrapperr_year_artist = append(wrapperr_year_artist, YearListEntry(wrapperr_data[i].Data[j]))
 				}
 
 				// Look for user within pre-defined array

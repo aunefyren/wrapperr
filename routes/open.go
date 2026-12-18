@@ -545,6 +545,9 @@ func ApiGetShareLink(context *gin.Context) {
 		share_link_object.Message = "Shared link retrieved."
 		share_link_object.Error = false
 		applyShareLinkFunctions(share_link_object, config)
+		// Older links stored year top lists that still carried the
+		// first viewer's identity; serve them without it.
+		modules.ScrubYearLists(&share_link_object.Content.Data)
 
 		ipString := utilities.GetOriginIPString(context)
 		log.Println("Retrieved Wrapperr share link made by User ID/with hash: " + fileName + "." + ipString)

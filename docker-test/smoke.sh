@@ -118,6 +118,10 @@ check "statistics for kari" '.user.name == "kari" and .error != true' "$STATS"
 check "kari has show stats" '.user.user_shows.data.shows_duration[0] != null' "$STATS"
 check "kari has a show buddy" '.user.user_shows.data.show_buddy.error == false' "$STATS"
 check "year stats present" '.year_stats.year_shows.error == false and .year_stats.year_users.error == false' "$STATS"
+# Year top lists are seen by every user: no viewer name, ID, play time or
+# played episode/track may ride along with a title (GHSA-67hh-4vgc-wxx5).
+YEAR_LISTS='[.year_stats.year_movies.data, .year_stats.year_shows.data, .year_stats.year_music.data | to_entries[] | select(.value | type == "array") | .value[]]'
+check "year top lists carry no viewer data" "($YEAR_LISTS | length > 0) and all($YEAR_LISTS[]; .user == \"\" and .friendly_name == \"\" and .user_id == 0 and .row_id == 0 and .date == 0 and .full_title == \"\")" "$STATS"
 
 # Every statistics request syncs users.json and records the visit. Parallel
 # requests used to read each other's half-written file and fail with 500.

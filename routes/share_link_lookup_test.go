@@ -62,3 +62,34 @@ func TestGetShareLinkServesValidLink(t *testing.T) {
 		t.Fatalf("status %d, want 201", code)
 	}
 }
+
+// Links stored before the year top lists were built without viewer data still
+// carry the first viewer of each title; they are served without it.
+func TestGetShareLinkScrubsStoredYearLists(t *testing.T) {
+	date := utilities.Now().Format("2006-01-02")
+	router := setupShareLinkLookup(t, date)
+
+	leaked := models.TautulliEntry{MediaType: "movie", Title: "Shared Movie", Year: 2001, Plays: 3, Duration: 9000,
+		User: "victim_plex_name", FriendlyName: "Victim Friendly", UserID: 98765, RowID: 99, Date: 1772366400}
+	link := models.WrapperrShareLink{UserID: 1002, Hash: testLinkHash, Date: date}
+	link.Content.Data.YearStats.YearMovies.Data.MoviesDuration = []models.TautulliEntry{leaked}
+	link.Content.Data.YearStats.YearShows.Data.ShowsPlays = []models.TautulliEntry{{MediaType: "episode", GrandparentTitle: "Shared Show",
+		GrandparentRatingKey: 7, Title: "Secret Episode", User: "victim_plex_name", UserID: 98765}}
+	if err := files.SaveLink(&link, true); err != nil {
+		t.Fatalf("SaveLink: %v", err)
+	}
+
+	reply := postJSONTo(router, "/api/get/share-link", map[string]string{"hash": "1002-" + testLinkHash})
+	if reply.Code != http.StatusCreated {
+		t.Fatalf("status %d, want 201: %s", reply.Code, reply.Body)
+	}
+	body := reply.Body.String()
+	for _, secret := range []string{"victim_plex_name", "Victim Friendly", "98765", "1772366400", "Secret Episode"} {
+		if strings.Contains(body, secret) {
+			t.Errorf("served link contains %q: %s", secret, body)
+		}
+	}
+	if !strings.Contains(body, "Shared Movie") || !strings.Contains(body, "Shared Show") || !strings.Contains(body, `"plays":3`) {
+		t.Errorf("served link lost the year lists: %s", body)
+	}
+}
